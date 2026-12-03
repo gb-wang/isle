@@ -193,7 +193,7 @@ struct ScrubBar: View {
                     }
             )
             .onHover { isHovering = $0 && isEnabled }
-            .animation(.smooth(duration: 0.15), value: thick)
+            .animation(Motion.standard, value: thick)
         }
         .frame(height: 16)
     }
@@ -281,6 +281,8 @@ struct HeaderButton<Label: View>: View {
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
         .help(help ?? "")
+        .accessibilityLabel(help ?? "")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
@@ -341,7 +343,7 @@ struct ProgressRing: View {
                 .rotationEffect(.degrees(-90))
         }
         .padding(lineWidth / 2)
-        .animation(.smooth(duration: 0.4), value: progress)
+        .animation(Motion.standard, value: progress)
     }
 }
 
@@ -387,8 +389,8 @@ struct PlayerButton: View {
 struct PressScaleStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.88 : 1)
-            .animation(.spring(response: 0.25, dampingFraction: 0.6), value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(Motion.press, value: configuration.isPressed)
     }
 }
 

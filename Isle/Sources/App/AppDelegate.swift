@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = Self.editMenu()
         let volume = VolumeController()
         let brightness = BrightnessController()
         let nowPlaying = NowPlaying(prefs: prefs)
@@ -21,10 +22,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let battery = BatteryMonitor(prefs: prefs)
         let downloads = ArdiaDownloads()
         let menuBar = MenuBarSpace()
+        let calendar = Self.makeCalendar()
         let model = NotchModel(
             prefs: prefs, volume: volume, brightness: brightness,
             nowPlaying: nowPlaying, bluetooth: bluetooth, battery: battery, downloads: downloads,
-            menuBar: menuBar
+            menuBar: menuBar, calendar: calendar
         )
         menuBar.isNeeded = { [weak model] in model?.showsLastingWings ?? false }
         let systemHUD = SystemHUD(model: model)
@@ -34,6 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.settings = settings
 
         model.openSettings = { [weak settings] in settings?.show() }
+        model.openSettingsPane = { [weak settings] pane in settings?.show(pane) }
         // isle://screen-time, which btd's menu bar opens in place of btd Recorder.
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(handleURL(_:reply:)),
@@ -87,18 +90,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         downloads.start()
         menuBar.start()
         recorder.start()
+        calendar.start()
 
         prefs.onChange = { [weak self] in self?.applyPreferences() }
         applyPreferences()
+
+        #if DEBUG
+        debugCommands = DebugCommands(model: model, recorder: recorder)
+        // UI tests: the synthetic calendar, with the notch held open on it.
+        if Self.arguments.contains("--ui-test") {
+            model.tab = .calendar
+            model.isPinnedOpen = true
+            model.open()
+            // XCTest waits for the app it launched to come forward.
+            NSApp.activate()
+            return
+        }
+        #endif
 
         if !prefs.hasCompletedSetup {
             prefs.hasCompletedSetup = true
             settings.show()
         }
+    }
 
+    private static let arguments = ProcessInfo.processInfo.arguments
+
+    /// btd's calendar, or in a development build with `--preview-calendar` or
+    /// `--ui-test`, a synthetic week that reads no account.
+    private static func makeCalendar() -> BtdCalendar {
         #if DEBUG
-        debugCommands = DebugCommands(model: model, recorder: recorder)
+        if arguments.contains("--preview-calendar") || arguments.contains("--ui-test") {
+            return CalendarPreview.make()
+        }
         #endif
+        return BtdCalendar()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -108,6 +134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         model?.nowPlaying.stop()
+        model?.calendar.stop()
         recorder.stop()
     }
 
@@ -116,6 +143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
               let url = URL(string: text) else { return }
         switch url.host() {
         case "screen-time": settings?.show(.screenTime)
+        case "calendar": settings?.show(.calendar)
         default: settings?.show()
         }
     }
@@ -126,5 +154,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         systemHUD?.update()
         model?.nowPlaying.preferencesChanged()
         model?.downloads.isEnabled = prefs.showDownloads
+    }
+
+    /// Isle shows no menu bar, but text fields (the btd token) find Paste, Copy, Cut,
+    /// Undo and Select All through the main menu's key equivalents, so it keeps one.
+    private static func editMenu() -> NSMenu {
+        let main = NSMenu()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redo = edit.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "z")
+        redo.keyEquivalentModifierMask = [.command, .shift]
+        edit.addItem(.separator())
+        edit.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        edit.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        edit.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        edit.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        let item = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
+        item.submenu = edit
+        main.addItem(item)
+        return main
     }
 }

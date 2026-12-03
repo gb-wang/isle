@@ -4,8 +4,10 @@ import SwiftUI
 /// Places the notch panel on the notched screen and opens or closes the notch
 /// as the pointer comes and goes.
 final class NotchController {
-    /// Big enough for the open notch and its shadow.
+    /// The smallest canvas, before the screen is known.
     static let canvasSize = CGSize(width: 760, height: 320)
+    /// Room around the notch's shape for its shadow.
+    private static let canvasMargin = CGSize(width: 80, height: 60)
 
     private let model: NotchModel
     private let panel: NotchPanel
@@ -14,6 +16,12 @@ final class NotchController {
     private var observers: [NSObjectProtocol] = []
     private var transitionTask: Task<Void, Never>?
     private var isPointerInside = false
+    private var canvas = NotchController.canvasSize
+    /// Back from the full calendar, the day list stays open until the pointer comes to it
+    /// (then hover rules again) or another click lands outside.
+    private var holdsDayList = false
+    /// Hidden with Esc: the notch stays shut until the pointer leaves and comes back.
+    private var hiddenUntilLeave = false
 
     init(model: NotchModel) {
         self.model = model
@@ -31,6 +39,7 @@ final class NotchController {
         placeOnScreen()
         panel.orderFrontRegardless()
         installMonitors()
+        trackFullCalendar()
 
         observers.append(NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -57,13 +66,75 @@ final class NotchController {
         guard let screen = Self.preferredScreen() else { return }
         self.screen = screen
         model.geometry = NotchGeometry(screen: screen)
+        canvas = neededCanvas
         let frame = screen.frame
         panel.setFrame(CGRect(
-            x: frame.midX - Self.canvasSize.width / 2,
-            y: frame.maxY - Self.canvasSize.height,
-            width: Self.canvasSize.width,
-            height: Self.canvasSize.height
+            x: frame.midX - canvas.width / 2,
+            y: frame.maxY - canvas.height,
+            width: canvas.width,
+            height: canvas.height
         ), display: true)
+        updatePointer()
+    }
+
+    /// One canvas, big enough for the largest notch (the full calendar) and its shadow.
+    /// It's transparent and lets every click through outside the notch, so its size
+    /// costs nothing; resizing it as the notch grew made the notch jump down for a few
+    /// frames, as the window moved before its content did.
+    private var neededCanvas: CGSize {
+        let largest = model.fullCalendarSize
+        return CGSize(
+            width: max(Self.canvasSize.width, largest.width + Self.canvasMargin.width),
+            height: max(Self.canvasSize.height, largest.height + Self.canvasMargin.height)
+        )
+    }
+
+    private var showsFullCalendar: Bool { model.isOpen && model.visibleTab == .fullCalendar }
+
+    /// The full calendar takes the keyboard while it shows, so Esc reaches it; the panel
+    /// is non-activating, so the app in front stays in front.
+    private func trackFullCalendar() {
+        withObservationTracking {
+            _ = showsFullCalendar
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.showsFullCalendar {
+                    self.panel.acceptsKey = true
+                    self.panel.makeKey()
+                } else {
+                    self.panel.acceptsKey = false
+                    if self.panel.isKeyWindow { self.panel.resignKey() }
+                }
+                self.trackFullCalendar()
+            }
+        }
+    }
+
+    /// Esc or a click outside: the full calendar goes back to the day list, and the day
+    /// list held open that way closes.
+    private func dismissFullCalendar() {
+        if showsFullCalendar {
+            model.tab = .calendar
+            holdsDayList = true
+        } else if holdsDayList {
+            holdsDayList = false
+        }
+        updatePointer()
+    }
+
+    private func escape() {
+        if showsFullCalendar {
+            dismissFullCalendar()
+            return
+        }
+        // Pinned open (UI tests), the notch never hides.
+        guard !model.isPinnedOpen else { return }
+        holdsDayList = false
+        hiddenUntilLeave = true
+        transitionTask?.cancel()
+        transitionTask = nil
+        model.close()
         updatePointer()
     }
 
@@ -79,6 +150,29 @@ final class NotchController {
             return event
         }) {
             monitors.append(local)
+        }
+        // Clicks elsewhere reach other apps, so only a global monitor sees them.
+        if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
+            guard let self, let screen = self.screen, !self.interactiveRect(on: screen).contains(NSEvent.mouseLocation) else { return }
+            self.dismissFullCalendar()
+        }) {
+            monitors.append(outside)
+        }
+        // Esc: the full calendar (which has the keyboard) goes back to the day list; any
+        // other open notch hides. Esc pressed in another app reaches Isle only with
+        // Accessibility access, which the system HUD already asks for; that app gets it too.
+        if let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            guard event.keyCode == 53, let self, self.model.isOpen else { return event }
+            self.escape()
+            return nil
+        }) {
+            monitors.append(escape)
+        }
+        if let escape = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
+            guard event.keyCode == 53, let self, self.model.isOpen else { return }
+            self.escape()
+        }) {
+            monitors.append(escape)
         }
     }
 
@@ -102,16 +196,21 @@ final class NotchController {
 
     private func updatePointer() {
         guard let screen else { return }
-        let inside = interactiveRect(on: screen).contains(NSEvent.mouseLocation)
+        // Pinned open (UI tests, previews), the notch takes every click on its panel.
+        let inside = model.isPinnedOpen || interactiveRect(on: screen).contains(NSEvent.mouseLocation)
         if panel.ignoresMouseEvents == inside {
             panel.ignoresMouseEvents = !inside
         }
         isPointerInside = inside
+        if !model.isOpen { holdsDayList = false }
+        if !inside { hiddenUntilLeave = false }
+        if inside && !model.isPinnedOpen { holdsDayList = false }
         reconcile()
     }
 
     private var wantsOpen: Bool {
-        if model.isPinnedOpen { return true }
+        if model.isPinnedOpen || showsFullCalendar || holdsDayList { return true }
+        if hiddenUntilLeave { return false }
         if isPointerInside {
             return model.isOpen || model.prefs.openOnHover
         }

@@ -4,3 +4,5 @@ Isle.xcodeproj/
 Isle/Info.plist
 .DS_Store
 xcuserdata/
+.build/
+.swiftpm/

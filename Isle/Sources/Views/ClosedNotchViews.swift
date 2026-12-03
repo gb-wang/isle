@@ -62,7 +62,7 @@ struct HUDPeek: View {
                     .frame(width: 44, height: 5)
             }
         }
-        .animation(.smooth(duration: 0.18), value: value)
+        .animation(Motion.level, value: value)
     }
 
     private var isMuted: Bool { kind == .volume && model.volume.isMuted }
@@ -111,7 +111,7 @@ struct BluetoothPeek: View {
                     .foregroundStyle(device.connected ? Color.green : .white.opacity(0.5))
             }
         }
-        .animation(.smooth(duration: 0.25), value: device.battery)
+        .animation(Motion.standard, value: device.battery)
     }
 }
 

@@ -2,7 +2,7 @@ import ServiceManagement
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, huds, media, devices, battery, screenTime, about
+    case general, huds, media, devices, battery, calendar, screenTime, about
 
     var id: Self { self }
 
@@ -13,6 +13,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: "Media"
         case .devices: "Devices"
         case .battery: "Battery"
+        case .calendar: "Calendar"
         case .screenTime: "Screen Time"
         case .about: "About"
         }
@@ -25,6 +26,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: "music.note"
         case .devices: "headphones"
         case .battery: "bolt.fill"
+        case .calendar: "calendar"
         case .screenTime: "hourglass"
         case .about: "info"
         }
@@ -37,6 +39,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .media: .pink
         case .devices: .indigo
         case .battery: .green
+        case .calendar: .red
         case .screenTime: .purple
         case .about: .secondary
         }
@@ -54,6 +57,7 @@ struct SettingsView: View {
     let model: NotchModel
     let systemHUD: SystemHUD
     let recorder: ScreenTimeRecorder
+    let calendar: BtdCalendar
     @Bindable var navigation: SettingsNavigation
 
     var body: some View {
@@ -75,6 +79,7 @@ struct SettingsView: View {
                 case .media: MediaPane(prefs: prefs, nowPlaying: model.nowPlaying)
                 case .devices: DevicesPane(prefs: prefs, bluetooth: model.bluetooth)
                 case .battery: BatteryPane(prefs: prefs, battery: model.battery)
+                case .calendar: CalendarPane(prefs: prefs, calendar: calendar, recorder: recorder)
                 case .screenTime: ScreenTimePane(recorder: recorder, systemHUD: systemHUD)
                 case .about: AboutPane()
                 }

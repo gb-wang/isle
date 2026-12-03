@@ -1,0 +1,558 @@
+{
+  "input": {
+    "date": "2026-11-02",
+    "dayStart": 0,
+    "dayEnd": 86400,
+    "projects": [
+      {
+        "tag": "calc",
+        "color": "#4F6BED",
+        "archivedOn": null
+      },
+      {
+        "tag": "fys",
+        "color": "#E0803A",
+        "archivedOn": null
+      },
+      {
+        "tag": "ip",
+        "color": "#2E9E6B",
+        "archivedOn": null
+      },
+      {
+        "tag": "old",
+        "color": "#888888",
+        "archivedOn": "2026-10-01"
+      }
+    ],
+    "rules": [
+      {
+        "id": "r1",
+        "kind": "site",
+        "pattern": "webwork.jhu.edu",
+        "project": "calc",
+        "from": "2026-09-01",
+        "to": null,
+        "countsWhileIdle": false,
+        "createdAt": "2026-09-01T12:00:00.000Z"
+      },
+      {
+        "id": "r2",
+        "kind": "app",
+        "pattern": "com.granola.app",
+        "project": "fys",
+        "from": "2026-09-01",
+        "to": null,
+        "countsWhileIdle": false,
+        "createdAt": "2026-09-01T12:00:01.000Z"
+      },
+      {
+        "id": "r3",
+        "kind": "site",
+        "pattern": "https://github.com/jhu-ip/",
+        "project": "ip",
+        "from": "2026-09-01",
+        "to": null,
+        "countsWhileIdle": false,
+        "createdAt": "2026-09-01T12:00:02.000Z"
+      },
+      {
+        "id": "r4",
+        "kind": "repo",
+        "pattern": "github.com/jhu-ip/",
+        "project": "IP",
+        "from": "2026-09-01",
+        "to": null,
+        "countsWhileIdle": false,
+        "createdAt": "2026-09-01T12:00:03.000Z"
+      },
+      {
+        "id": "r5",
+        "kind": "title",
+        "pattern": "problem set",
+        "project": "calc",
+        "from": "2026-09-01",
+        "to": null,
+        "countsWhileIdle": true,
+        "createdAt": "2026-09-01T12:00:04.000Z"
+      },
+      {
+        "id": "r6",
+        "kind": "site",
+        "pattern": "github.com",
+        "project": "fys",
+        "from": "2026-09-01",
+        "to": null,
+        "countsWhileIdle": false,
+        "createdAt": "2026-10-01T12:00:00.000Z"
+      },
+      {
+        "id": "r7",
+        "kind": "app",
+        "pattern": "Safari",
+        "project": "old",
+        "from": "2026-01-01",
+        "to": "2026-10-01",
+        "countsWhileIdle": false,
+        "createdAt": "2026-01-01T12:00:00.000Z"
+      },
+      {
+        "id": "r8",
+        "kind": "site",
+        "pattern": "webwork.jhu.edu",
+        "project": "fys",
+        "from": "2027-01-01",
+        "to": null,
+        "countsWhileIdle": false,
+        "createdAt": "2026-11-01T12:00:00.000Z"
+      },
+      {
+        "id": "r9",
+        "kind": "app",
+        "pattern": "Obsidian",
+        "project": "gone",
+        "from": "2026-09-01",
+        "to": null,
+        "countsWhileIdle": false,
+        "createdAt": "2026-09-01T12:00:05.000Z"
+      }
+    ],
+    "periods": [
+      {
+        "id": "p1",
+        "start": 19800,
+        "end": 20700,
+        "project": "fys",
+        "createdAt": "2026-11-02T10:00:00.000Z"
+      },
+      {
+        "id": "p2",
+        "start": 21600,
+        "end": 22500,
+        "project": null,
+        "createdAt": "2026-11-02T10:00:01.000Z"
+      },
+      {
+        "id": "p3",
+        "start": 30000,
+        "end": 31800,
+        "project": "calc",
+        "createdAt": "2026-11-02T10:00:02.000Z"
+      }
+    ],
+    "timers": [
+      {
+        "sessionId": "s1",
+        "taskId": "task-ip",
+        "project": "ip",
+        "segments": [
+          {
+            "start": 14400,
+            "end": 18000
+          }
+        ]
+      },
+      {
+        "sessionId": "s2",
+        "taskId": "task-none",
+        "project": null,
+        "segments": [
+          {
+            "start": 40000,
+            "end": 41800
+          }
+        ]
+      }
+    ],
+    "spans": [
+      {
+        "start": 3600,
+        "end": 5400,
+        "bundleId": "com.apple.Safari",
+        "appName": "Safari",
+        "title": "WeBWorK",
+        "domain": "webwork.jhu.edu",
+        "page": "webwork.jhu.edu/hw"
+      },
+      {
+        "start": 3600,
+        "end": 4500,
+        "bundleId": "md.obsidian",
+        "appName": "Obsidian",
+        "title": "Lecture 4"
+      },
+      {
+        "start": 5400,
+        "end": 7200,
+        "bundleId": "com.granola.app",
+        "appName": "Granola",
+        "title": "Seminar"
+      },
+      {
+        "start": 7200,
+        "end": 9000,
+        "bundleId": "com.apple.Safari",
+        "appName": "Safari",
+        "title": "hw3",
+        "domain": "github.com",
+        "page": "github.com/jhu-ip/hw3"
+      },
+      {
+        "start": 9000,
+        "end": 10800,
+        "bundleId": "com.vscodium",
+        "appName": "VSCodium",
+        "title": "main.c",
+        "repo": "github.com/JHU-IP/hw3"
+      },
+      {
+        "start": 10800,
+        "end": 12600,
+        "bundleId": "com.apple.Safari",
+        "appName": "Safari",
+        "title": "other",
+        "domain": "github.com",
+        "page": "github.com/other/thing"
+      },
+      {
+        "start": 12600,
+        "end": 14400,
+        "bundleId": "com.apple.Preview",
+        "appName": "Preview",
+        "title": "Problem Set 7.pdf",
+        "idle": true
+      },
+      {
+        "start": 14400,
+        "end": 16200,
+        "bundleId": "com.apple.Safari",
+        "appName": "Safari",
+        "title": "video",
+        "domain": "youtube.com"
+      },
+      {
+        "start": 16200,
+        "end": 18000,
+        "bundleId": "com.apple.dt.Xcode",
+        "appName": "Xcode",
+        "title": "Synthetic.swift"
+      },
+      {
+        "start": 18000,
+        "end": 19800,
+        "bundleId": "com.apple.mail",
+        "appName": "Mail",
+        "title": "Inbox",
+        "idle": true
+      },
+      {
+        "start": 19800,
+        "end": 21600,
+        "bundleId": "com.apple.Notes",
+        "appName": "Notes",
+        "title": "Notes"
+      },
+      {
+        "start": 21600,
+        "end": 23400,
+        "bundleId": "com.apple.Safari",
+        "appName": "Safari",
+        "title": "WeBWorK",
+        "domain": "webwork.jhu.edu"
+      },
+      {
+        "start": 86000,
+        "end": 87000,
+        "bundleId": "com.apple.Terminal",
+        "appName": "Terminal",
+        "title": "tests"
+      }
+    ]
+  },
+  "expected": {
+    "pieces": [
+      {
+        "start": 3600,
+        "end": 5400,
+        "span": 0,
+        "category": "browsing",
+        "project": "calc",
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": "r1",
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "rule"
+      },
+      {
+        "start": 5400,
+        "end": 7200,
+        "span": 2,
+        "category": "communication",
+        "project": "fys",
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": "r2",
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "rule"
+      },
+      {
+        "start": 7200,
+        "end": 9000,
+        "span": 3,
+        "category": "code",
+        "project": "ip",
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": "r4",
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "rule"
+      },
+      {
+        "start": 9000,
+        "end": 10800,
+        "span": 4,
+        "category": "code",
+        "project": "ip",
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": "r4",
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "rule"
+      },
+      {
+        "start": 10800,
+        "end": 12600,
+        "span": 5,
+        "category": "code",
+        "project": "fys",
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": "r6",
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "rule"
+      },
+      {
+        "start": 12600,
+        "end": 14400,
+        "span": 6,
+        "category": "research",
+        "project": "calc",
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": "r5",
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "rule"
+      },
+      {
+        "start": 14400,
+        "end": 16200,
+        "span": 7,
+        "category": "leisure",
+        "project": null,
+        "taskId": "task-ip",
+        "sessionId": "s1",
+        "ruleId": null,
+        "periodId": null,
+        "flag": "leisure",
+        "counted": true,
+        "source": "none"
+      },
+      {
+        "start": 16200,
+        "end": 18000,
+        "span": 8,
+        "category": "code",
+        "project": "ip",
+        "taskId": "task-ip",
+        "sessionId": "s1",
+        "ruleId": null,
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "timer"
+      },
+      {
+        "start": 18000,
+        "end": 19800,
+        "span": 9,
+        "category": "communication",
+        "project": null,
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": null,
+        "periodId": null,
+        "flag": "idle",
+        "counted": false,
+        "source": "none"
+      },
+      {
+        "start": 19800,
+        "end": 20700,
+        "span": 10,
+        "category": "writing",
+        "project": "fys",
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": null,
+        "periodId": "p1",
+        "flag": null,
+        "counted": true,
+        "source": "manual"
+      },
+      {
+        "start": 20700,
+        "end": 21600,
+        "span": 10,
+        "category": "writing",
+        "project": null,
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": null,
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "none"
+      },
+      {
+        "start": 21600,
+        "end": 22500,
+        "span": 11,
+        "category": "browsing",
+        "project": null,
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": null,
+        "periodId": "p2",
+        "flag": null,
+        "counted": true,
+        "source": "none"
+      },
+      {
+        "start": 22500,
+        "end": 23400,
+        "span": 11,
+        "category": "browsing",
+        "project": "calc",
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": "r1",
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "rule"
+      },
+      {
+        "start": 30000,
+        "end": 31800,
+        "span": null,
+        "category": null,
+        "project": "calc",
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": null,
+        "periodId": "p3",
+        "flag": null,
+        "counted": true,
+        "source": "manual"
+      },
+      {
+        "start": 40000,
+        "end": 41800,
+        "span": null,
+        "category": null,
+        "project": null,
+        "taskId": "task-none",
+        "sessionId": "s2",
+        "ruleId": null,
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "timer"
+      },
+      {
+        "start": 86000,
+        "end": 86400,
+        "span": 12,
+        "category": "code",
+        "project": null,
+        "taskId": null,
+        "sessionId": null,
+        "ruleId": null,
+        "periodId": null,
+        "flag": null,
+        "counted": true,
+        "source": "none"
+      }
+    ],
+    "projects": [
+      {
+        "project": "calc",
+        "seconds": 6300,
+        "manual": 1800,
+        "timer": 0,
+        "rule": 4500
+      },
+      {
+        "project": "ip",
+        "seconds": 5400,
+        "manual": 0,
+        "timer": 1800,
+        "rule": 3600
+      },
+      {
+        "project": "fys",
+        "seconds": 4500,
+        "manual": 900,
+        "timer": 0,
+        "rule": 3600
+      }
+    ],
+    "tasks": [
+      {
+        "taskId": "task-ip",
+        "project": "ip",
+        "seconds": 1800
+      },
+      {
+        "taskId": "task-none",
+        "project": null,
+        "seconds": 1800
+      }
+    ],
+    "unassigned": [
+      {
+        "category": "leisure",
+        "seconds": 1800
+      },
+      {
+        "category": "browsing",
+        "seconds": 900
+      },
+      {
+        "category": "writing",
+        "seconds": 900
+      },
+      {
+        "category": "code",
+        "seconds": 400
+      }
+    ],
+    "leftOut": {
+      "leisure": 1800,
+      "idle": 1800
+    },
+    "total": 22000
+  }
+}

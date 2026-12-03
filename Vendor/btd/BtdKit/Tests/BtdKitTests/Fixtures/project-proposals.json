@@ -1,0 +1,21 @@
+{
+  "stems": [
+    ["Problem Set 7.pdf", "Problem Set"],
+    ["HW_03.docx", null],
+    ["Essay_03.docx", "Essay"],
+    ["Lecture (12).md", "Lecture"],
+    ["Reading.pdf", "Reading"],
+    ["7.pdf", null],
+    ["ab 2.txt", null]
+  ],
+  "cases": [
+    { "span": { "start": 0, "end": 60, "bundleId": "com.updf", "appName": "UPDF", "path": "/Users/synthetic/Downloads/Problem Set 7.pdf" }, "kind": "title", "pattern": "Problem Set" },
+    { "span": { "start": 0, "end": 60, "bundleId": "com.updf", "appName": "UPDF", "path": "/Users/synthetic/Downloads/7.pdf" }, "kind": "app", "pattern": "com.updf" },
+    { "span": { "start": 0, "end": 60, "bundleId": "md.obsidian", "appName": "Obsidian", "path": "/Users/synthetic/Vault/Calc III/Lecture 4.md" }, "kind": "path", "pattern": "/Users/synthetic/Vault/Calc III/" },
+    { "span": { "start": 0, "end": 60, "bundleId": "md.obsidian", "appName": "Obsidian", "path": "/Users/synthetic/Downloads/Sub/File.md" }, "kind": "path", "pattern": "/Users/synthetic/Downloads/Sub/" },
+    { "span": { "start": 0, "end": 60, "bundleId": "com.vscodium", "appName": "VSCodium", "repo": "GitHub.com/JHU-IP/hw3" }, "kind": "repo", "pattern": "github.com/jhu-ip/hw3" },
+    { "span": { "start": 0, "end": 60, "bundleId": "com.apple.Safari", "appName": "Safari", "domain": "github.com", "page": "github.com/jhu-ip/hw3/issues" }, "kind": "site", "pattern": "github.com/jhu-ip/" },
+    { "span": { "start": 0, "end": 60, "bundleId": "com.apple.Safari", "appName": "Safari", "domain": "www.webwork.jhu.edu", "page": "webwork.jhu.edu" }, "kind": "site", "pattern": "webwork.jhu.edu" },
+    { "span": { "start": 0, "end": 60, "bundleId": "com.granola.app", "appName": "Granola", "title": "Seminar" }, "kind": "app", "pattern": "com.granola.app" }
+  ]
+}

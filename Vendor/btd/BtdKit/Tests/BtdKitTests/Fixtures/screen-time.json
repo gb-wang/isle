@@ -1,0 +1,68 @@
+{
+  "spans": [
+    {
+      "start": 1000,
+      "end": 2800,
+      "bundleId": "com.apple.dt.Xcode",
+      "appName": "Xcode",
+      "title": "Synthetic.swift — Xcode"
+    },
+    {
+      "start": 2800,
+      "end": 4600,
+      "bundleId": "com.apple.Safari",
+      "appName": "Safari",
+      "domain": "github.com"
+    },
+    {
+      "start": 5000,
+      "end": 5600,
+      "bundleId": "com.apple.Terminal",
+      "appName": "Terminal",
+      "title": "tests"
+    }
+  ],
+  "blocks": [
+    {
+      "start": 1000,
+      "end": 4600,
+      "bundleId": "com.apple.dt.Xcode",
+      "category": "code",
+      "summary": "Xcode: Synthetic.swift; Safari",
+      "activeSeconds": 3600,
+      "spans": [
+        {
+          "start": 1000,
+          "end": 2800,
+          "bundleId": "com.apple.dt.Xcode",
+          "appName": "Xcode",
+          "title": "Synthetic.swift — Xcode"
+        },
+        {
+          "start": 2800,
+          "end": 4600,
+          "bundleId": "com.apple.Safari",
+          "appName": "Safari",
+          "domain": "github.com"
+        }
+      ]
+    },
+    {
+      "start": 5000,
+      "end": 5600,
+      "bundleId": "com.apple.Terminal",
+      "category": "code",
+      "summary": "Terminal: tests",
+      "activeSeconds": 600,
+      "spans": [
+        {
+          "start": 5000,
+          "end": 5600,
+          "bundleId": "com.apple.Terminal",
+          "appName": "Terminal",
+          "title": "tests"
+        }
+      ]
+    }
+  ]
+}

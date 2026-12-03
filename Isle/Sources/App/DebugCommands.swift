@@ -51,6 +51,15 @@ final class DebugCommands {
         case "tab-media": model.tab = .media
         case "tab-devices": model.tab = .devices
         case "tab-batteries": model.tab = .batteries
+        case "tab-calendar": model.tab = .calendar
+        case "tab-full-calendar": model.tab = .fullCalendar
+        case "calendar-day": model.calendar.browser.mode = .day
+        case "calendar-five": model.calendar.browser.mode = .fiveDay
+        case "calendar-week": model.calendar.browser.mode = .week
+        case "calendar-month": model.calendar.browser.mode = .month
+        case "calendar-next": model.calendar.browser.step(1)
+        case "calendar-previous": model.calendar.browser.step(-1)
+        case "calendar-today": model.calendar.browser.today()
         case "tab-downloads": model.tab = .downloads
         case "download": model.downloads.preview("start")
         case "download-done": model.downloads.preview("done")

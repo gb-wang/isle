@@ -27,6 +27,8 @@ final class Preferences {
     var pausedLinger: Int { didSet { save(pausedLinger, "pausedLinger") } }
     var tintFromArtwork: Bool { didSet { save(tintFromArtwork, "tintFromArtwork") } }
     var showDownloads: Bool { didSet { save(showDownloads, "showDownloads") } }
+    /// btd's work items and calendar in the open notch.
+    var showCalendar: Bool { didSet { save(showCalendar, "showCalendar") } }
 
     // Devices and battery
     var showBluetoothActivity: Bool { didSet { save(showBluetoothActivity, "showBluetoothActivity") } }
@@ -50,6 +52,7 @@ final class Preferences {
         pausedLinger = d.object(forKey: "pausedLinger") as? Int ?? 15
         tintFromArtwork = d.object(forKey: "tintFromArtwork") as? Bool ?? true
         showDownloads = d.object(forKey: "showDownloads") as? Bool ?? true
+        showCalendar = d.object(forKey: "showCalendar") as? Bool ?? true
         showBluetoothActivity = d.object(forKey: "showBluetoothActivity") as? Bool ?? true
         showChargingActivity = d.object(forKey: "showChargingActivity") as? Bool ?? true
         showLowBatteryAlert = d.object(forKey: "showLowBatteryAlert") as? Bool ?? true

@@ -307,9 +307,13 @@ final class ScreenTimeRecorder {
     }
 }
 
-/// Isle's own Keychain item for the btd token, and a one-time read of btd Recorder's.
+/// Isle's own Keychain items for its btd tokens, and a one-time read of btd Recorder's.
 nonisolated enum IsleKeychain {
-    private static let service = "com.gbwang.isle.btd"
+    /// The recorder token screen time uploads with, and the token the calendar reads with.
+    enum Item: String, Sendable {
+        case screenTime = "com.gbwang.isle.btd"
+        case calendar = "com.gbwang.isle.btd.calendar"
+    }
     /// Where btd Recorder (BtdKit's TokenKeychain) keeps its token.
     private static let recorderService = "me.gbwang.btd"
 
@@ -317,8 +321,8 @@ nonisolated enum IsleKeychain {
         [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
     }
 
-    static func save(_ token: String, for session: BtdSession) throws {
-        let base = query(service, session.key)
+    static func save(_ token: String, for session: BtdSession, item: Item = .screenTime) throws {
+        let base = query(item.rawValue, session.key)
         let values: [String: Any] = [
             kSecValueData as String: Data(token.utf8),
             kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
@@ -331,8 +335,8 @@ nonisolated enum IsleKeychain {
     }
 
     /// Without asking: a read at launch must never wait on a dialog.
-    static func token(for session: BtdSession) -> String? {
-        var q = query(service, session.key)
+    static func token(for session: BtdSession, item: Item = .screenTime) -> String? {
+        var q = query(item.rawValue, session.key)
         q[kSecReturnData as String] = true
         q[kSecMatchLimit as String] = kSecMatchLimitOne
         q[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUISkip
@@ -341,8 +345,8 @@ nonisolated enum IsleKeychain {
         return String(data: data, encoding: .utf8)
     }
 
-    static func remove(for session: BtdSession) {
-        SecItemDelete(query(service, session.key) as CFDictionary)
+    static func remove(for session: BtdSession, item: Item = .screenTime) {
+        SecItemDelete(query(item.rawValue, session.key) as CFDictionary)
     }
 
     /// btd Recorder's token. The item trusts only btd Recorder, so macOS asks the

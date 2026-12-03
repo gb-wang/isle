@@ -136,6 +136,7 @@ final class NowPlaying {
             return
         }
         isStopping = false
+        Self.endOrphans(of: adapter.script)
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/perl")
@@ -162,6 +163,21 @@ final class NowPlaying {
             } catch {}
             self?.streamEnded()
         }
+    }
+
+    /// Ends adapters a copy of this app left running when it was killed rather than quit
+    /// (they outlive it until the next song change). Only this bundle's, and only those
+    /// whose parent is gone, so another copy of Isle keeps its own.
+    private static var clearedOrphans = false
+    private static func endOrphans(of script: String) {
+        guard !clearedOrphans else { return }
+        clearedOrphans = true
+        let pkill = Process()
+        pkill.executableURL = URL(fileURLWithPath: "/usr/bin/pkill")
+        pkill.arguments = ["-P", "1", "-f", NSRegularExpression.escapedPattern(for: script)]
+        pkill.standardOutput = FileHandle.nullDevice
+        pkill.standardError = FileHandle.nullDevice
+        try? pkill.run()
     }
 
     func stop() {

@@ -112,7 +112,7 @@ struct DeviceTile: View {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.BluetoothSettings")!)
             }
         }
-        .animation(.smooth(duration: 0.2), value: device)
+        .animation(Motion.standard, value: device)
     }
 
     @ViewBuilder

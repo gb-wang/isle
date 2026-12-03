@@ -1,10 +1,11 @@
-# btd's screen time recorder
+# btd in Isle
 
-Isle records screen time for [btd](https://github.com/gb-wang/btd) with btd's own code,
-copied here so Isle builds and records without a btd checkout or any btd app installed.
+Isle records screen time for [btd](https://github.com/gb-wang/btd), and shows its work items
+and calendar, with btd's own code, copied here so Isle needs no btd checkout or btd app.
 
-- `BtdKit/`: btd's `app/BtdKit` library (the API client, activity store, upload and
-  screen time model), without its UI library and tests.
+- `BtdKit/`: btd's `app/BtdKit` library (the API client, activity store, upload, screen
+  time model, calendar feed and work items) and its tests, without its UI library.
+  `swift test --package-path Vendor/btd/BtdKit` runs btd's tests on this copy.
 - `Recorder/`: `FocusTracker`, `ScreenTimeModel`, `RecorderPermissions` and
   `ScreenTimePreview` from btd's `app/Mac/Sources`, unchanged.
 

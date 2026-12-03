@@ -14,11 +14,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         self.recorder = recorder
     }
 
+    private var calendar: BtdCalendar { model.calendar }
+
     func show(_ pane: SettingsPane? = nil) {
         if let pane { navigation.pane = pane }
         if window == nil {
             let hosting = NSHostingController(rootView: SettingsView(
-                prefs: model.prefs, model: model, systemHUD: systemHUD, recorder: recorder, navigation: navigation
+                prefs: model.prefs, model: model, systemHUD: systemHUD, recorder: recorder, calendar: calendar, navigation: navigation
             ))
             hosting.sceneBridgingOptions = [.toolbars, .title]
             let window = NSWindow(contentViewController: hosting)

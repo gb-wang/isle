@@ -13,7 +13,7 @@ struct DownloadsView: View {
                 }
             }
         }
-        .animation(.smooth(duration: 0.25), value: downloads.items.map(\.id))
+        .animation(Motion.standard, value: downloads.items.map(\.id))
     }
 }
 
@@ -153,7 +153,7 @@ struct DownloadLiveView: View {
                         .foregroundStyle(Color.downloadTint)
                 }
             }
-            .animation(.smooth(duration: 0.3), value: downloads.progress)
+            .animation(Motion.standard, value: downloads.progress)
         }
     }
 }

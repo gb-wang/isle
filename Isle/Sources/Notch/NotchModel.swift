@@ -3,6 +3,8 @@ import SwiftUI
 
 enum NotchTab: Equatable {
     case media, devices, batteries, downloads
+    /// btd's day list; the calendar button again opens `fullCalendar`.
+    case calendar, fullCalendar
 }
 
 enum HUDKind: Equatable {
@@ -107,13 +109,15 @@ struct NotchGeometry: Equatable {
     var notchSize: CGSize
     var hasNotch: Bool
     var screenWidth: CGFloat
+    var screenHeight: CGFloat = 982
 
     static let fallback = NotchGeometry(notchSize: CGSize(width: 190, height: 32), hasNotch: false, screenWidth: 1512)
 
-    init(notchSize: CGSize, hasNotch: Bool, screenWidth: CGFloat) {
+    init(notchSize: CGSize, hasNotch: Bool, screenWidth: CGFloat, screenHeight: CGFloat = 982) {
         self.notchSize = notchSize
         self.hasNotch = hasNotch
         self.screenWidth = screenWidth
+        self.screenHeight = screenHeight
     }
 
     /// Where the notch starts, in points from the left of its screen.
@@ -121,6 +125,7 @@ struct NotchGeometry: Equatable {
 
     init(screen: NSScreen) {
         screenWidth = screen.frame.width
+        screenHeight = screen.frame.height
         let top = screen.safeAreaInsets.top
         if top > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
             notchSize = CGSize(width: screen.frame.width - left.width - right.width, height: top)
@@ -143,6 +148,7 @@ final class NotchModel {
     let battery: BatteryMonitor
     let downloads: ArdiaDownloads
     let menuBar: MenuBarSpace
+    let calendar: BtdCalendar
 
     var geometry = NotchGeometry.fallback
     var tab = NotchTab.media
@@ -152,12 +158,13 @@ final class NotchModel {
     @ObservationIgnored var isPinnedOpen = false
 
     @ObservationIgnored var openSettings: () -> Void = {}
+    @ObservationIgnored var openSettingsPane: (SettingsPane) -> Void = { _ in }
     @ObservationIgnored private var dismissTask: Task<Void, Never>?
 
     init(
         prefs: Preferences, volume: VolumeController, brightness: BrightnessController,
         nowPlaying: NowPlaying, bluetooth: BluetoothMonitor, battery: BatteryMonitor,
-        downloads: ArdiaDownloads, menuBar: MenuBarSpace
+        downloads: ArdiaDownloads, menuBar: MenuBarSpace, calendar: BtdCalendar
     ) {
         self.prefs = prefs
         self.volume = volume
@@ -167,11 +174,20 @@ final class NotchModel {
         self.battery = battery
         self.downloads = downloads
         self.menuBar = menuBar
+        self.calendar = calendar
     }
 
-    /// The tab to show: Downloads goes back to the player once its list empties.
+    /// The tab to show: Downloads goes back to the player once its list empties, and
+    /// the calendar while it's switched off.
     var visibleTab: NotchTab {
-        tab == .downloads && downloads.items.isEmpty ? .media : tab
+        if tab == .downloads && downloads.items.isEmpty { return .media }
+        if (tab == .calendar || tab == .fullCalendar) && !prefs.showCalendar { return .media }
+        return tab
+    }
+
+    /// The calendar button: the day list, then the full calendar, then the list again.
+    func toggleCalendar() {
+        tab = visibleTab == .calendar ? .fullCalendar : .calendar
     }
 
     var presentation: NotchPresentation {
@@ -214,6 +230,13 @@ final class NotchModel {
 
     var metrics: NotchMetrics { metrics(for: presentation) }
 
+    /// The full calendar: as much of the screen as a calendar needs, leaving the menu
+    /// bar's ends and the Dock clear. The largest the notch ever gets.
+    var fullCalendarSize: CGSize {
+        CGSize(width: min(max(geometry.screenWidth - 140, 760), 1260),
+               height: min(max(geometry.screenHeight - 110, 480), 780))
+    }
+
     func metrics(for presentation: NotchPresentation) -> NotchMetrics {
         let notch = geometry.notchSize
         switch presentation {
@@ -232,10 +255,20 @@ final class NotchModel {
         case .peek(.download):
             return closed(wing: 132)
         case .open:
-            return NotchMetrics(
-                size: CGSize(width: max(notch.width + 380, 560), height: notch.height + 136),
-                topRadius: 10, bottomRadius: 26
-            )
+            switch visibleTab {
+            case .calendar:
+                return NotchMetrics(
+                    size: CGSize(width: max(notch.width + 480, 660), height: notch.height + 214),
+                    topRadius: 10, bottomRadius: 26
+                )
+            case .fullCalendar:
+                return NotchMetrics(size: fullCalendarSize, topRadius: 10, bottomRadius: 28)
+            default:
+                return NotchMetrics(
+                    size: CGSize(width: max(notch.width + 380, 560), height: notch.height + 136),
+                    topRadius: 10, bottomRadius: 26
+                )
+            }
         }
     }
 
@@ -278,5 +311,8 @@ final class NotchModel {
 
     func close() {
         isOpen = false
+        // The full calendar is for the moment; the notch opens to the day list again, on today.
+        if tab == .fullCalendar { tab = .calendar }
+        calendar.browser.reset()
     }
 }

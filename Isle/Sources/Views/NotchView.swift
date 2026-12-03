@@ -1,10 +1,5 @@
 import SwiftUI
 
-extension Animation {
-    static let notchOpen = Animation.spring(response: 0.42, dampingFraction: 0.8)
-    static let notchClose = Animation.spring(response: 0.36, dampingFraction: 0.92)
-}
-
 /// The black notch shape and whatever it currently shows. It sits at the top
 /// center of a larger transparent panel and grows out of the physical notch.
 struct NotchView: View {
@@ -25,6 +20,9 @@ struct NotchView: View {
                 // revealed by the shape as it grows, instead of being squeezed.
                 content(for: presentation)
                     .frame(width: metrics.size.width, height: metrics.size.height, alignment: .top)
+                    // Lay out once at the new size; only the shape around it animates.
+                    // (Animating this frame re-laid out the full calendar every frame.)
+                    .animation(nil, value: metrics.size)
                     .id(presentation.key)
                     .transition(.notchContent)
             }
@@ -44,7 +42,7 @@ struct NotchView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Also when only the size changes: the wings narrow and widen as the
         // front app's menus come and go.
-        .animation(model.isOpen ? .notchOpen : .notchClose, value: ShapeState(key: presentation.key, metrics: metrics))
+        .animation(model.isOpen ? Motion.open : Motion.standard, value: ShapeState(key: presentation.key, metrics: metrics))
         .environment(\.colorScheme, .dark)
     }
 
@@ -84,16 +82,19 @@ private struct NotchContentTransition: ViewModifier {
 }
 
 extension AnyTransition {
+    /// The notch's content comes in a beat behind its shape and leaves with it: it
+    /// fades up from a slight blur and 96%, and fades back the same way, at one pace.
     static var notchContent: AnyTransition {
-        .asymmetric(
+        let reduced = Motion.reduced
+        return .asymmetric(
             insertion: .modifier(
-                active: NotchContentTransition(blur: 8, opacity: 0, scale: 0.94),
+                active: NotchContentTransition(blur: reduced ? 0 : 6, opacity: 0, scale: reduced ? 1 : 0.96),
                 identity: NotchContentTransition(blur: 0, opacity: 1, scale: 1)
-            ).animation(.smooth(duration: 0.32).delay(0.05)),
+            ).animation(Motion.standard.delay(0.06)),
             removal: .modifier(
-                active: NotchContentTransition(blur: 6, opacity: 0, scale: 0.98),
+                active: NotchContentTransition(blur: reduced ? 0 : 6, opacity: 0, scale: reduced ? 1 : 0.98),
                 identity: NotchContentTransition(blur: 0, opacity: 1, scale: 1)
-            ).animation(.smooth(duration: 0.14))
+            ).animation(Motion.standard)
         )
     }
 }
