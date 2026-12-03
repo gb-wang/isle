@@ -1,0 +1,6 @@
+build/
+Vendor/build/
+Isle.xcodeproj/
+Isle/Info.plist
+.DS_Store
+xcuserdata/

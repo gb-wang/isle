@@ -1,0 +1,282 @@
+import AppKit
+import SwiftUI
+
+enum NotchTab: Equatable {
+    case media, devices, batteries, downloads
+}
+
+enum HUDKind: Equatable {
+    case volume, brightness
+}
+
+struct BluetoothActivity: Equatable {
+    var name: String
+    var symbol: String
+    var connected: Bool
+    var battery: Int?
+}
+
+enum PowerActivity: Equatable {
+    case charging, lowBattery
+}
+
+struct DownloadActivity: Equatable {
+    var filename: String
+}
+
+/// Something brief the closed notch shows on its sides, like a volume change.
+enum Activity: Equatable {
+    case hud(HUDKind)
+    case bluetooth(BluetoothActivity)
+    case power(PowerActivity)
+    case download(DownloadActivity)
+
+    /// Activities with the same key update in place instead of animating in again.
+    var key: String {
+        switch self {
+        case .hud(.volume): "hud-volume"
+        case .hud(.brightness): "hud-brightness"
+        case .bluetooth: "bluetooth"
+        case .power: "power"
+        case .download: "download"
+        }
+    }
+}
+
+enum NotchPresentation: Equatable {
+    /// Matches the physical notch: nothing to see.
+    case idle
+    /// Now playing, on the closed notch's sides.
+    case live
+    /// A download running in Ardia, in place of now playing.
+    case downloading
+    case peek(Activity)
+    case open
+
+    var key: String {
+        switch self {
+        case .idle: "idle"
+        case .live: "live"
+        case .downloading: "downloading"
+        case .open: "open"
+        case .peek(let activity): activity.key
+        }
+    }
+}
+
+struct NotchMetrics: Equatable {
+    var size: CGSize
+    var topRadius: CGFloat
+    var bottomRadius: CGFloat
+}
+
+/// How now playing and downloads lay out in a closed-notch wing, which
+/// narrows when the front app's menus come close to the notch: first the
+/// margins tighten, then the artwork shrinks, and below a legible size the
+/// wings don't show at all.
+struct WingFit {
+    /// From the wing's outer edge to the artwork or icon.
+    var inset: CGFloat
+    /// The artwork or icon, square, and the width of what sits on the other side.
+    var content: CGFloat
+
+    private static let minimumInset: CGFloat = 8
+    private static let minimumNotchGap: CGFloat = 4
+    private static let minimumContent: CGFloat = 15
+
+    static func fullContent(height: CGFloat) -> CGFloat { max(16, height - 12) }
+
+    init(wing: CGFloat, height: CGFloat) {
+        let full = Self.fullContent(height: height)
+        // A full-width wing has 12 points outside the artwork and 10 inside;
+        // both shrink together to the minimums before the artwork does.
+        let slack = wing - full
+        let tight = Self.minimumInset + Self.minimumNotchGap
+        inset = Self.minimumInset + min(max(slack - tight, 0), 10) * 0.4
+        content = min(full, wing - tight)
+    }
+
+    static func fits(_ wing: CGFloat, height: CGFloat) -> Bool {
+        WingFit(wing: wing, height: height).content >= min(minimumContent, fullContent(height: height))
+    }
+}
+
+/// The size of the notch on the chosen screen. Screens without one get a
+/// pill of similar size that only shows while it has something to say.
+struct NotchGeometry: Equatable {
+    var notchSize: CGSize
+    var hasNotch: Bool
+    var screenWidth: CGFloat
+
+    static let fallback = NotchGeometry(notchSize: CGSize(width: 190, height: 32), hasNotch: false, screenWidth: 1512)
+
+    init(notchSize: CGSize, hasNotch: Bool, screenWidth: CGFloat) {
+        self.notchSize = notchSize
+        self.hasNotch = hasNotch
+        self.screenWidth = screenWidth
+    }
+
+    /// Where the notch starts, in points from the left of its screen.
+    var notchLeft: CGFloat { (screenWidth - notchSize.width) / 2 }
+
+    init(screen: NSScreen) {
+        screenWidth = screen.frame.width
+        let top = screen.safeAreaInsets.top
+        if top > 0, let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+            notchSize = CGSize(width: screen.frame.width - left.width - right.width, height: top)
+            hasNotch = true
+        } else {
+            let menuBar = screen.frame.maxY - screen.visibleFrame.maxY
+            notchSize = CGSize(width: 190, height: menuBar > 20 ? menuBar : 24)
+            hasNotch = false
+        }
+    }
+}
+
+@Observable
+final class NotchModel {
+    let prefs: Preferences
+    let volume: VolumeController
+    let brightness: BrightnessController
+    let nowPlaying: NowPlaying
+    let bluetooth: BluetoothMonitor
+    let battery: BatteryMonitor
+    let downloads: ArdiaDownloads
+    let menuBar: MenuBarSpace
+
+    var geometry = NotchGeometry.fallback
+    var tab = NotchTab.media
+    private(set) var isOpen = false
+    private(set) var activity: Activity?
+    /// Keeps the notch open when the pointer leaves (debug previews).
+    @ObservationIgnored var isPinnedOpen = false
+
+    @ObservationIgnored var openSettings: () -> Void = {}
+    @ObservationIgnored private var dismissTask: Task<Void, Never>?
+
+    init(
+        prefs: Preferences, volume: VolumeController, brightness: BrightnessController,
+        nowPlaying: NowPlaying, bluetooth: BluetoothMonitor, battery: BatteryMonitor,
+        downloads: ArdiaDownloads, menuBar: MenuBarSpace
+    ) {
+        self.prefs = prefs
+        self.volume = volume
+        self.brightness = brightness
+        self.nowPlaying = nowPlaying
+        self.bluetooth = bluetooth
+        self.battery = battery
+        self.downloads = downloads
+        self.menuBar = menuBar
+    }
+
+    /// The tab to show: Downloads goes back to the player once its list empties.
+    var visibleTab: NotchTab {
+        tab == .downloads && downloads.items.isEmpty ? .media : tab
+    }
+
+    var presentation: NotchPresentation {
+        if isOpen { return .open }
+        if let activity { return .peek(activity) }
+        if wantsDownloading, WingFit.fits(downloadWing, height: geometry.notchSize.height) { return .downloading }
+        if wantsLive, WingFit.fits(liveWing, height: geometry.notchSize.height) { return .live }
+        return .idle
+    }
+
+    private var wantsDownloading: Bool { prefs.showDownloads && !downloads.active.isEmpty }
+    private var wantsLive: Bool { prefs.showLiveActivity && nowPlaying.isLiveActive }
+
+    /// Whether the closed notch would show something lasting that the front
+    /// app's menus can crowd.
+    var showsLastingWings: Bool { !isOpen && (wantsDownloading || wantsLive) }
+
+    /// Kept clear between the front app's last menu title and the wings.
+    /// Titles carry about 10 points of padding of their own, so with the wing's
+    /// inset the artwork ends up about as far from the last title as titles
+    /// are from each other.
+    static let menuGap: CGFloat = 2
+
+    /// How wide a lasting wing may grow before it crowds the front app's menus.
+    /// Peeks and the open notch are brief, so they cover the menus for a moment.
+    var wingRoom: CGFloat {
+        let notchLeft = geometry.notchLeft
+        // macOS hides titles that would reach under a physical notch.
+        let spans = geometry.hasNotch
+            ? menuBar.titleSpans.filter { $0.lowerBound < notchLeft }
+            : menuBar.titleSpans
+        guard let end = spans.map(\.upperBound).max() else { return .infinity }
+        return notchLeft - end - Self.menuGap
+    }
+
+    var liveWing: CGFloat { min(geometry.notchSize.height + 10, wingRoom) }
+    var downloadWing: CGFloat { min(Self.fullDownloadWing(height: geometry.notchSize.height), wingRoom) }
+
+    static func fullDownloadWing(height: CGFloat) -> CGFloat { height + 34 }
+
+    var metrics: NotchMetrics { metrics(for: presentation) }
+
+    func metrics(for presentation: NotchPresentation) -> NotchMetrics {
+        let notch = geometry.notchSize
+        switch presentation {
+        case .idle:
+            return NotchMetrics(size: notch, topRadius: 6, bottomRadius: 10)
+        case .live:
+            return closed(wing: liveWing)
+        case .downloading:
+            return closed(wing: downloadWing)
+        case .peek(.hud):
+            return closed(wing: prefs.hudShowsPercentage ? 100 : 80)
+        case .peek(.bluetooth):
+            return closed(wing: 124)
+        case .peek(.power):
+            return closed(wing: 104)
+        case .peek(.download):
+            return closed(wing: 132)
+        case .open:
+            return NotchMetrics(
+                size: CGSize(width: max(notch.width + 380, 560), height: notch.height + 136),
+                topRadius: 10, bottomRadius: 26
+            )
+        }
+    }
+
+    private func closed(wing: CGFloat) -> NotchMetrics {
+        let notch = geometry.notchSize
+        return NotchMetrics(
+            size: CGSize(width: notch.width + wing * 2, height: notch.height),
+            topRadius: 6, bottomRadius: min(14, notch.height / 2.4)
+        )
+    }
+
+    /// Shows an activity on the closed notch for a moment. Showing the same
+    /// kind again (another volume step) keeps it up and restarts the timer.
+    func show(_ activity: Activity, for duration: TimeInterval = 1.6) {
+        guard !isOpen else { return }
+        self.activity = activity
+        dismissTask?.cancel()
+        dismissTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(duration))
+            guard !Task.isCancelled else { return }
+            self?.activity = nil
+        }
+    }
+
+    /// Replaces the activity on screen if it is the same kind, without restarting its timer.
+    func update(_ activity: Activity) {
+        guard let current = self.activity, current.key == activity.key else { return }
+        self.activity = activity
+    }
+
+    func open() {
+        guard !isOpen else { return }
+        dismissTask?.cancel()
+        activity = nil
+        isOpen = true
+        if prefs.haptics {
+            NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        }
+    }
+
+    func close() {
+        isOpen = false
+    }
+}
