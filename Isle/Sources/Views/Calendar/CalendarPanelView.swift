@@ -19,7 +19,14 @@ struct CalendarPanelView: View {
                         calendar.browser.event = event
                         openFull()
                     }
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 18)
+                }
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: 18)
+                    }
                 }
                 .accessibilityIdentifier("calendar.list")
             }

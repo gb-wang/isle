@@ -60,6 +60,8 @@ struct NotchView: View {
             LiveActivityView(model: model)
         case .downloading:
             DownloadLiveView(model: model)
+        case .timing:
+            TimerLiveView(model: model)
         case .peek(let activity):
             PeekView(activity: activity, model: model)
         case .open:

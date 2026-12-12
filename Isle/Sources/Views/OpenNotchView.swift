@@ -18,10 +18,14 @@ struct OpenNotchView: View {
                     MediaPlayerView(model: model).modifier(TabMargins())
                 case .devices:
                     DevicesView(model: model).modifier(TabMargins())
-                case .batteries:
-                    BatteriesView(model: model).modifier(TabMargins())
                 case .downloads:
                     DownloadsView(downloads: model.downloads).modifier(TabMargins())
+                case .timers:
+                    TimersView(timers: model.timers).modifier(TabMargins())
+                case .mirror:
+                    MirrorView(model: model).modifier(TabMargins(horizontal: 16, top: 4, bottom: 16))
+                case .teleprompter:
+                    TeleprompterView(model: model).modifier(TabMargins(horizontal: 26, top: 2, bottom: 12))
                 case .calendar:
                     CalendarPanelView(model: model).modifier(TabMargins())
                 case .fullCalendar:
@@ -37,9 +41,6 @@ struct OpenNotchView: View {
         HStack(spacing: 0) {
             HStack(spacing: 2) {
                 HeaderButton(symbol: "music.note", isSelected: tab == .media, help: "Now Playing") { model.tab = .media }
-                HeaderButton(isSelected: tab == .devices, help: "Bluetooth") { model.tab = .devices } label: {
-                    BluetoothIcon(height: 13)
-                }
                 if model.prefs.showCalendar {
                     HeaderButton(
                         symbol: tab == .fullCalendar ? "calendar.day.timeline.left" : "calendar",
@@ -47,6 +48,12 @@ struct OpenNotchView: View {
                         help: tab == .calendar ? "Full calendar" : tab == .fullCalendar ? "Day list" : "Calendar"
                     ) { model.toggleCalendar() }
                     .accessibilityIdentifier("tab.calendar")
+                }
+                if model.prefs.showTimers {
+                    HeaderButton(isSelected: tab == .timers, help: "Timers") { model.tab = .timers } label: {
+                        TimersGlyph(timers: model.timers)
+                    }
+                    .accessibilityIdentifier("tab.timers")
                 }
                 if !model.downloads.items.isEmpty {
                     HeaderButton(isSelected: tab == .downloads, help: "Downloads") { model.tab = .downloads } label: {
@@ -60,9 +67,21 @@ struct OpenNotchView: View {
 
             Color.clear.frame(width: model.geometry.notchSize.width)
 
-            HStack(spacing: 4) {
-                HeaderButton(isSelected: tab == .batteries, help: "Batteries") {
-                    model.tab = tab == .batteries ? .media : .batteries
+            HStack(spacing: 2) {
+                if model.prefs.showMirror {
+                    HeaderButton(symbol: "web.camera", isSelected: tab == .mirror, help: "Mirror") {
+                        model.tab = tab == .mirror ? .media : .mirror
+                    }
+                    .accessibilityIdentifier("tab.mirror")
+                }
+                if model.prefs.showTeleprompter {
+                    HeaderButton(symbol: "text.alignleft", isSelected: tab == .teleprompter, help: "Teleprompter") {
+                        model.tab = tab == .teleprompter ? .media : .teleprompter
+                    }
+                    .accessibilityIdentifier("tab.teleprompter")
+                }
+                HeaderButton(isSelected: tab == .devices, help: "Battery & Bluetooth") {
+                    model.tab = tab == .devices ? .media : .devices
                 } label: {
                     if model.battery.hasBattery {
                         BatteryReadout(
@@ -71,7 +90,7 @@ struct OpenNotchView: View {
                             isLowPowerMode: model.battery.isLowPowerMode
                         )
                     } else {
-                        HeaderSymbol(name: "battery.100percent")
+                        BluetoothIcon(height: 13)
                     }
                 }
                 HeaderButton(symbol: "gearshape.fill", help: "Settings") { model.openSettings() }
@@ -79,6 +98,19 @@ struct OpenNotchView: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 12)
+    }
+}
+
+/// The Timers tab's icon: tinted with the running timer's color.
+struct TimersGlyph: View {
+    let timers: FocusTimers
+
+    var body: some View {
+        if let running = timers.runningMode {
+            HeaderSymbol(name: "timer").foregroundStyle(timers.tint(for: running))
+        } else {
+            HeaderSymbol(name: "timer")
+        }
     }
 }
 

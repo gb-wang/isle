@@ -2,7 +2,7 @@ import ServiceManagement
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, huds, media, devices, battery, calendar, screenTime, about
+    case general, huds, media, devices, battery, calendar, timers, mirror, screenTime, about
 
     var id: Self { self }
 
@@ -14,6 +14,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .devices: "Devices"
         case .battery: "Battery"
         case .calendar: "Calendar"
+        case .timers: "Timers & Water"
+        case .mirror: "Mirror & Teleprompter"
         case .screenTime: "Screen Time"
         case .about: "About"
         }
@@ -27,6 +29,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .devices: "headphones"
         case .battery: "bolt.fill"
         case .calendar: "calendar"
+        case .timers: "timer"
+        case .mirror: "web.camera.fill"
         case .screenTime: "hourglass"
         case .about: "info"
         }
@@ -40,6 +44,8 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .devices: .indigo
         case .battery: .green
         case .calendar: .red
+        case .timers: .orange
+        case .mirror: .teal
         case .screenTime: .purple
         case .about: .secondary
         }
@@ -80,6 +86,8 @@ struct SettingsView: View {
                 case .devices: DevicesPane(prefs: prefs, bluetooth: model.bluetooth)
                 case .battery: BatteryPane(prefs: prefs, battery: model.battery)
                 case .calendar: CalendarPane(prefs: prefs, calendar: calendar, recorder: recorder)
+                case .timers: TimersPane(prefs: prefs)
+                case .mirror: MirrorPane(prefs: prefs)
                 case .screenTime: ScreenTimePane(recorder: recorder, systemHUD: systemHUD)
                 case .about: AboutPane()
                 }
@@ -309,6 +317,100 @@ private struct BatteryPane: View {
                     : "Battery")
             }
         }
+    }
+}
+
+private struct TimersPane: View {
+    @Bindable var prefs: Preferences
+
+    var body: some View {
+        Section {
+            Toggle("Show timers in the notch", isOn: $prefs.showTimers)
+            Toggle("Show a running timer on the closed notch", isOn: $prefs.showTimerInClosedNotch)
+                .disabled(!prefs.showTimers)
+            Toggle("Play a sound when a timer ends or it's time to drink", isOn: $prefs.timerSound)
+                .disabled(!prefs.showTimers)
+        } footer: {
+            Text("A running Pomodoro, timer or stopwatch takes the closed notch's sides in place of now playing; a download still comes first.")
+        }
+        Section("Pomodoro") {
+            Stepper("Focus: \(prefs.pomodoroFocusMinutes) min", value: $prefs.pomodoroFocusMinutes, in: 5...120, step: 5)
+            Stepper("Short break: \(prefs.pomodoroShortBreakMinutes) min", value: $prefs.pomodoroShortBreakMinutes, in: 1...30)
+            Stepper("Long break: \(prefs.pomodoroLongBreakMinutes) min", value: $prefs.pomodoroLongBreakMinutes, in: 5...60, step: 5)
+            Stepper("Long break after \(prefs.pomodoroLongBreakEvery) sessions", value: $prefs.pomodoroLongBreakEvery, in: 2...8)
+            Toggle("Start the next session by itself", isOn: $prefs.pomodoroAutoStart)
+        }
+        .disabled(!prefs.showTimers)
+        Section {
+            Stepper("Goal: \(prefs.waterGoal) glasses a day", value: $prefs.waterGoal, in: 1...20)
+            Picker("Glass", selection: $prefs.waterGlassML) {
+                ForEach([150, 200, 250, 300, 330, 400, 500], id: \.self) { Text("\($0) ml").tag($0) }
+            }
+            Picker("Remind me", selection: $prefs.waterReminderMinutes) {
+                Text("Never").tag(0)
+                Text("Every 30 minutes").tag(30)
+                Text("Every 45 minutes").tag(45)
+                Text("Every hour").tag(60)
+                Text("Every 90 minutes").tag(90)
+                Text("Every 2 hours").tag(120)
+            }
+        } header: {
+            Text("Water")
+        } footer: {
+            Text("A reminder comes that long after your last glass, until you reach the day's goal. The count starts over at midnight.")
+        }
+        .disabled(!prefs.showTimers)
+    }
+}
+
+private struct MirrorPane: View {
+    @Bindable var prefs: Preferences
+
+    var body: some View {
+        Section {
+            Toggle("Show the mirror in the notch", isOn: $prefs.showMirror)
+            Toggle("Show as a mirror does", isOn: $prefs.mirrorFlip)
+                .disabled(!prefs.showMirror)
+            Toggle("Ring light", isOn: $prefs.ringLight)
+                .disabled(!prefs.showMirror)
+            LabeledContent("Brightness") {
+                Slider(value: $prefs.ringLightBrightness, in: 0.05...1)
+            }
+            .disabled(!prefs.showMirror || !prefs.ringLight)
+            LabeledContent("Color") {
+                Slider(value: $prefs.ringLightWarmth, in: 0...1) {
+                    EmptyView()
+                } minimumValueLabel: {
+                    Text("Cool")
+                } maximumValueLabel: {
+                    Text("Warm")
+                }
+            }
+            .disabled(!prefs.showMirror || !prefs.ringLight)
+        } header: {
+            Text("Mirror")
+        } footer: {
+            Text("The camera runs only while the mirror shows, and nothing is recorded. The mirror stays open when the pointer leaves the notch; Esc or a click elsewhere puts it away.")
+        }
+        Section {
+            Toggle("Show the teleprompter in the notch", isOn: $prefs.showTeleprompter)
+            TextEditor(text: $prefs.teleprompterScript)
+                .font(.body)
+                .frame(minHeight: 160)
+                .scrollContentBackground(.hidden)
+            Picker("Speed", selection: $prefs.teleprompterSpeed) {
+                ForEach(Teleprompter.speeds, id: \.self) { Text("\($0) points a second").tag($0) }
+            }
+            Picker("Text size", selection: $prefs.teleprompterFontSize) {
+                ForEach(Teleprompter.fontSizes, id: \.self) { Text("\($0) pt").tag($0) }
+            }
+            Toggle("Mirror the text, for teleprompter glass", isOn: $prefs.teleprompterFlip)
+        } header: {
+            Text("Teleprompter")
+        } footer: {
+            Text("The script scrolls up from right under the camera, so your eyes stay near the lens. While it plays the notch stays open; Esc puts it away.")
+        }
+        .disabled(!prefs.showTeleprompter)
     }
 }
 

@@ -4,9 +4,10 @@
 #   bash build.sh             build ./build/Isle.app (Release)
 #   bash build.sh --install   build, then install to /Applications and launch it
 #                             (quits the running copy first)
-#   bash build.sh --dev       build ./build/Isle Dev.app (Debug, bundle id
-#                             com.gbwang.isle.dev, own settings, debug commands
-#                             via scripts/islectl.sh)
+#   bash build.sh --dev       build Debug (debug commands via scripts/islectl.sh)
+#                             and install it over /Applications/Isle.app: same
+#                             name, bundle id and signature, so the permissions
+#                             and settings macOS gave Isle carry over
 #
 # Needs Xcode, XcodeGen and CMake (brew install xcodegen cmake).
 set -euo pipefail
@@ -19,8 +20,6 @@ APP_NAME="Isle"
 BUNDLE_ID="com.gbwang.isle"
 CONFIG="Release"
 if [ "$MODE" = "--dev" ]; then
-  APP_NAME="Isle Dev"
-  BUNDLE_ID="com.gbwang.isle.dev"
   CONFIG="Debug"
 fi
 
@@ -50,7 +49,7 @@ echo "Built $APP"
 
 is_running() { pgrep -f "$1.app/Contents/MacOS/" >/dev/null 2>&1; }
 
-if [ "$MODE" = "--install" ]; then
+if [ "$MODE" = "--install" ] || [ "$MODE" = "--dev" ]; then
   DEST="/Applications/$APP_NAME.app"
   if [ -d "$DEST" ]; then
     EXISTING="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$DEST/Contents/Info.plist" 2>/dev/null || true)"

@@ -33,6 +33,8 @@ struct PeekView: View {
             PowerPeek(kind: kind, battery: model.battery, notchWidth: model.geometry.notchSize.width)
         case .download(let download):
             DownloadPeek(download: download, notchWidth: model.geometry.notchSize.width)
+        case .timer(let alert):
+            TimerPeek(alert: alert, notchWidth: model.geometry.notchSize.width)
         }
     }
 }

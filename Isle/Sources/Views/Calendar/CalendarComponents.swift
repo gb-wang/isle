@@ -10,14 +10,39 @@ extension Color {
     }
 
     /// btd's accent, for today.
-    static let calendarAccent = Color(red: 0.36, green: 0.62, blue: 1)
+    static let calendarAccent = Color(red: 0x52 / 255, green: 0xA8 / 255, blue: 1)
     static let calendarNow = Color(red: 0.91, green: 0.28, blue: 0.3)
 }
 
+/// Geist's dark theme as SwiftUI values: the gray steps by role (100–300 fills,
+/// 400–600 borders, 900 secondary text, 1000 primary text) and its Label/Copy/Heading
+/// type styles. Text uses SF Pro (Geist Sans isn't installed); figures and keys use
+/// SF Mono's tabular digits in place of Geist Mono.
+enum Geist {
+    static let gray100 = Color(white: 0x1A / 255)
+    static let gray200 = Color(white: 0x1F / 255)
+    static let gray300 = Color(white: 0x29 / 255)
+    static let gray400 = Color(white: 0x2E / 255)
+    static let gray700 = Color(white: 0x6E / 255)
+    static let gray900 = Color(white: 0xA1 / 255)
+    static let gray1000 = Color(white: 0xED / 255)
+
+    /// Heading 14: section titles.
+    static let heading14 = Font.system(size: 14, weight: .semibold)
+    /// Label 14 (Strong): a row's title.
+    static let label14 = Font.system(size: 14, weight: .medium)
+    /// Label 13: the line under a label; tabular for numbers.
+    static let label13 = Font.system(size: 13).monospacedDigit()
+    static let label13Mono = Font.system(size: 12, weight: .medium, design: .monospaced)
+    /// Label 12: tertiary text in busy views.
+    static let label12 = Font.system(size: 12)
+}
+
 enum CalendarStyle {
-    static let secondary = Color.white.opacity(0.55)
-    static let tertiary = Color.white.opacity(0.35)
-    static let line = Color.white.opacity(0.08)
+    static let secondary = Geist.gray900
+    static let tertiary = Geist.gray700
+    /// Grid and divider lines: quieter than Geist's border gray, since a calendar draws many.
+    static let line = Color.white.opacity(0.055)
 
     /// The ring's colour: red overdue, orange due today, yellow due within two days.
     static func urgency(_ value: Int) -> Color {
@@ -89,43 +114,77 @@ struct ItemRing: View {
     }
 }
 
-/// A work item in the list: its ring, title and key; overdue ones say when they were due.
+/// One line of the day list, laid out after Geist's list rows: a fixed marker column,
+/// a Label 14 title over a Label 13 detail line, and a quiet gray hover fill.
+struct AgendaRow<Marker: View, Detail: View, Trailing: View>: View {
+    var title: String
+    var done = false
+    @ViewBuilder var marker: Marker
+    @ViewBuilder var detail: Detail
+    @ViewBuilder var trailing: Trailing
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            marker
+                .frame(width: 16)
+                .frame(maxHeight: .infinity, alignment: .top)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(Geist.label14)
+                    .foregroundStyle(done ? Geist.gray900 : Geist.gray1000)
+                    .strikethrough(done, color: Geist.gray900)
+                    .lineLimit(2)
+                HStack(spacing: 6) { detail }
+                    .font(Geist.label13)
+                    .foregroundStyle(Geist.gray900)
+                    .lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            trailing
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(hovering ? Geist.gray200 : .clear)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .onHover { hovering = $0 }
+    }
+}
+
+/// A work item in the list: its ring and title, its key and, when overdue, when it was due.
 struct ItemLine: View {
     var item: PlaneItem
     var showDue = false
     let calendar: BtdCalendar
 
     var body: some View {
-        let done = !item.isOpen
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            ItemRing(item: item, calendar: calendar)
-                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2.5 }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(item.title)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(done ? CalendarStyle.secondary : .white)
-                    .strikethrough(done, color: CalendarStyle.secondary)
-                    .lineLimit(2)
-                if showDue, let due = item.due {
-                    Text("Due \(CalendarStyle.shortDate(due))")
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(CalendarStyle.urgency(3).opacity(0.9))
-                }
-            }
-            Spacer(minLength: 4)
+        AgendaRow(title: item.title, done: !item.isOpen) {
+            ItemRing(item: item, size: 15, calendar: calendar)
+                .padding(.top, 2)
+        } detail: {
             Text(item.identifier)
-                .font(.system(size: 10, weight: .medium).monospacedDigit())
-                .foregroundStyle(CalendarStyle.tertiary)
+                .font(Geist.label13Mono)
+                .fixedSize()
+            if showDue, let due = item.due {
+                Text("·").foregroundStyle(Geist.gray700)
+                Text("Due \(CalendarStyle.shortDate(due))")
+                    .foregroundStyle(CalendarStyle.urgency(3))
+            }
+        } trailing: {
+            EmptyView()
         }
-        .contentShape(Rectangle())
         .onTapGesture { CalendarStyle.open(item.url) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("item.\(item.id)")
     }
 }
 
-/// An event in the list: its calendar's colour, the time, title and place, and Join
-/// while the meeting can be joined.
+/// An event in the list: a bar in its calendar's colour, the title, the time and place,
+/// and Join while the meeting can be joined.
 struct EventLine: View {
     var event: CalendarEvent
     let calendar: BtdCalendar
@@ -136,36 +195,27 @@ struct EventLine: View {
         TimelineView(.everyMinute) { context in
             let joinable = Meetings.joinable(event, now: context.date)
             let past = !event.allDay && (event.endDate ?? .distantFuture) < context.date
-            HStack(alignment: .top, spacing: 8) {
-                Circle()
+            AgendaRow(title: event.title) {
+                Capsule()
                     .fill(Color(hex: model.color(of: event)))
-                    .frame(width: 7, height: 7)
-                    .padding(.top, event.allDay ? 4.5 : 3.5)
-                VStack(alignment: .leading, spacing: 1) {
-                    if !event.allDay {
-                        Text(CalendarText.range(event))
-                            .font(.system(size: 10.5, weight: .medium).monospacedDigit())
-                            .foregroundStyle(CalendarStyle.secondary)
-                    }
-                    Text(event.title)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(.white)
-                        .lineLimit(2)
-                    if let location = event.location, !location.isEmpty {
-                        Text(location)
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(CalendarStyle.tertiary)
-                            .lineLimit(1)
-                    }
+                    .frame(width: 3)
+                    .frame(maxHeight: .infinity)
+                    .padding(.vertical, 1)
+            } detail: {
+                Text(event.allDay ? "All day" : CalendarText.range(event))
+                    .monospacedDigit()
+                    .fixedSize()
+                if let location = event.location, !location.isEmpty {
+                    Text("·").foregroundStyle(Geist.gray700)
+                    Text(location)
                 }
-                Spacer(minLength: 4)
+            } trailing: {
                 if joinable, let url = Meetings.url(event.meeting) {
                     Button("Join") { CalendarStyle.open(url) }
                         .buttonStyle(JoinButtonStyle())
                 }
             }
-            .opacity(past ? 0.55 : 1)
-            .contentShape(Rectangle())
+            .opacity(past ? 0.5 : 1)
             .onTapGesture { onSelect(event) }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("\(event.title), \(CalendarText.range(event))")
@@ -198,7 +248,7 @@ struct WeatherBadge: View {
                 Text("\(day.weather.high)°")
                     .monospacedDigit()
             }
-            .font(.system(size: 10.5, weight: .medium))
+            .font(Geist.label13)
             .foregroundStyle(day.forecast ? CalendarStyle.tertiary : CalendarStyle.secondary)
             .help(day.weather.headline)
         }
@@ -217,41 +267,58 @@ struct AgendaList: View {
         TimelineView(.everyMinute) { context in
             let today = DayKey.string(for: context.date)
             let list = Agenda.list(from: selected, today: today, events: model, plane: calendar.plane, days: days, now: context.date)
-            LazyVStack(alignment: .leading, spacing: 14) {
-                ForEach(list) { day in
-                    section(day, today: today)
+            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: .sectionHeaders) {
+                ForEach(Array(list.enumerated()), id: \.element.id) { index, day in
+                    section(day, today: today, first: index == 0)
                 }
                 if let error = calendar.plane.error ?? model.error {
                     Text(error)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(CalendarStyle.tertiary)
+                        .font(Geist.label12)
+                        .foregroundStyle(Geist.gray900)
+                        .padding(.horizontal, 8)
+                        .padding(.top, 12)
                 }
             }
         }
     }
 
-    private func section(_ day: AgendaDay, today: String) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(CalendarStyle.dayTitle(day.day, today: today))
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(day.day == today ? Color.calendarAccent : CalendarStyle.secondary)
-                Text(CalendarStyle.shortDate(day.day))
-                    .font(.system(size: 11))
-                    .foregroundStyle(CalendarStyle.tertiary)
-                Spacer()
-                WeatherBadge(day: model.briefDays[day.day])
+    private func section(_ day: AgendaDay, today: String, first: Bool) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(day.allDay) { EventLine(event: $0, calendar: calendar, model: model, onSelect: onSelect) }
+                ForEach(day.overdue) { ItemLine(item: $0, showDue: true, calendar: calendar) }
+                ForEach(day.due) { ItemLine(item: $0, calendar: calendar) }
+                ForEach(day.timed) { EventLine(event: $0, calendar: calendar, model: model, onSelect: onSelect) }
+                ForEach(day.done) { ItemLine(item: $0, calendar: calendar) }
+                if day.isEmpty {
+                    Text("Nothing planned")
+                        .font(Geist.label13)
+                        .foregroundStyle(Geist.gray900)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                }
             }
-            ForEach(day.allDay) { EventLine(event: $0, calendar: calendar, model: model, onSelect: onSelect) }
-            ForEach(day.overdue) { ItemLine(item: $0, showDue: true, calendar: calendar) }
-            ForEach(day.due) { ItemLine(item: $0, calendar: calendar) }
-            ForEach(day.timed) { EventLine(event: $0, calendar: calendar, model: model, onSelect: onSelect) }
-            ForEach(day.done) { ItemLine(item: $0, calendar: calendar) }
-            if day.isEmpty {
-                Text("Nothing planned")
-                    .font(.system(size: 11))
-                    .foregroundStyle(CalendarStyle.tertiary)
+            .padding(.bottom, 16)
+        } header: {
+            VStack(spacing: 0) {
+                if !first {
+                    Rectangle().fill(Geist.gray400).frame(height: 1)
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(CalendarStyle.dayTitle(day.day, today: today))
+                        .font(Geist.heading14)
+                        .foregroundStyle(day.day == today ? Color.calendarAccent : Geist.gray1000)
+                    Text(CalendarStyle.shortDate(day.day))
+                        .font(Geist.label13)
+                        .foregroundStyle(Geist.gray900)
+                    Spacer()
+                    WeatherBadge(day: model.briefDays[day.day])
+                }
+                .padding(.horizontal, 8)
+                .padding(.top, first ? 0 : 12)
+                .padding(.bottom, 8)
             }
+            .background(Color.black)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("agenda.\(day.day)")

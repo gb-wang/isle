@@ -2,6 +2,9 @@ import AppKit
 import IOBluetooth
 import IOKit
 import Observation
+import os
+
+private let log = Logger(subsystem: "com.gbwang.isle", category: "bluetooth")
 
 enum DeviceKind: Equatable {
     case headphones, speaker, mouse, keyboard, trackpad, phone, tablet, watch, computer, controller, other
@@ -55,6 +58,13 @@ final class BluetoothMonitor: NSObject {
     @ObservationIgnored private var reportedKinds: [String: DeviceKind] = [:]
     @ObservationIgnored private var kindsCheckedAt: Date?
     @ObservationIgnored private var isCheckingKinds = false
+    /// The devices last seen connected, to tell what connected or left since.
+    /// Nil until the first look, so the ones already connected at launch aren't news.
+    @ObservationIgnored private var knownConnected: Set<String>?
+    @ObservationIgnored private var pollTask: Task<Void, Never>?
+    /// What was last said about each device, so the notification and the next look
+    /// don't both announce the same change.
+    @ObservationIgnored private var lastAnnounced: [String: (connected: Bool, at: Date)] = [:]
 
     func start() {
         guard connectNotification == nil else { return }
@@ -62,6 +72,14 @@ final class BluetoothMonitor: NSObject {
             forConnectNotifications: self, selector: #selector(deviceDidConnect(_:device:))
         )
         refresh()
+        // IOBluetooth announces classic devices only; LE mice, keyboards and
+        // headsets connect silently. A quick look at who is connected catches them.
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                self?.pollConnections()
+            }
+        }
     }
 
     func refresh() {
@@ -71,6 +89,68 @@ final class BluetoothMonitor: NSObject {
         let sorted = described.filter(\.isConnected) + described.filter { !$0.isConnected }
         if sorted != devices { devices = sorted }
         if described.contains(where: { $0.kind == .other }) { checkReportedKinds() }
+        announceChanges()
+    }
+
+    /// Only the connected set, which is cheap; the full refresh when it changed.
+    private func pollConnections() {
+        let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+        let connected = Set(paired.filter { $0.isConnected() }.map { Self.normalize($0.addressString ?? "") })
+        if connected != knownConnected { refresh() }
+    }
+
+    /// Announces devices that connected or disconnected since the last look.
+    private func announceChanges() {
+        let connected = Set(devices.filter(\.isConnected).map(\.id))
+        guard let known = knownConnected else {
+            knownConnected = connected
+            return
+        }
+        for device in devices where connected.contains(device.id) && !known.contains(device.id) {
+            announce(device, connected: true)
+        }
+        for id in known.subtracting(connected) {
+            if let device = devices.first(where: { $0.id == id }) { announce(device, connected: false) }
+        }
+        knownConnected = connected
+    }
+
+    /// Phones, tablets, watches and Macs come and go over LE all day for Handoff and
+    /// such; only accessories are worth a peek.
+    private static func isAnnounced(_ kind: DeviceKind) -> Bool {
+        ![.phone, .tablet, .watch, .computer].contains(kind)
+    }
+
+    private func announce(_ device: BluetoothDevice, connected: Bool) {
+        guard Self.isAnnounced(device.kind) else { return }
+        if let last = lastAnnounced[device.id], last.connected == connected,
+           Date().timeIntervalSince(last.at) < 10 { return }
+        lastAnnounced[device.id] = (connected, .now)
+        log.info("\(device.name, privacy: .public) \(connected ? "connected" : "disconnected", privacy: .public)")
+        onEvent?(BluetoothActivity(
+            name: device.name, symbol: device.symbol, connected: connected,
+            battery: connected ? device.battery : nil
+        ), false)
+        guard connected, device.battery == nil else { return }
+
+        // Battery levels usually arrive a moment after the connection.
+        let id = device.id
+        Task { [weak self] in
+            for _ in 0..<4 {
+                try? await Task.sleep(for: .seconds(0.8))
+                guard let self else { return }
+                let paired = (IOBluetoothDevice.pairedDevices() as? [IOBluetoothDevice]) ?? []
+                guard let target = paired.first(where: { Self.normalize($0.addressString ?? "") == id }) else { return }
+                let described = self.describe(target, hidLevels: Self.hidBatteryLevels())
+                if let battery = described.battery {
+                    self.refresh()
+                    self.onEvent?(BluetoothActivity(
+                        name: device.name, symbol: device.symbol, connected: true, battery: battery
+                    ), true)
+                    return
+                }
+            }
+        }
     }
 
     // MARK: Connecting
@@ -138,25 +218,9 @@ final class BluetoothMonitor: NSObject {
         refresh()
 
         // Registering reports every device already connected; those aren't news.
-        guard Date().timeIntervalSince(startedAt) > 3 else { return }
-        let described = describe(device, hidLevels: Self.hidBatteryLevels())
-        onEvent?(BluetoothActivity(name: described.name, symbol: described.symbol, connected: true, battery: described.battery), false)
-
-        // Battery levels usually arrive a moment after the connection.
-        guard described.battery == nil else { return }
-        Task { [weak self] in
-            for _ in 0..<3 {
-                try? await Task.sleep(for: .seconds(0.8))
-                guard let self else { return }
-                self.refresh()
-                if let battery = self.devices.first(where: { $0.id == id })?.battery {
-                    self.onEvent?(BluetoothActivity(
-                        name: described.name, symbol: described.symbol, connected: true, battery: battery
-                    ), true)
-                    return
-                }
-            }
-        }
+        // A device not yet listed as connected is announced here, once.
+        guard Date().timeIntervalSince(startedAt) > 3, knownConnected?.contains(id) == false else { return }
+        announce(describe(device, hidLevels: Self.hidBatteryLevels()), connected: true)
     }
 
     private func handleDisconnect(_ notification: IOBluetoothUserNotification, device: IOBluetoothDevice) {
@@ -165,7 +229,11 @@ final class BluetoothMonitor: NSObject {
         disconnectNotifications[id] = nil
         let described = describe(device, hidLevels: [:])
         refresh()
-        onEvent?(BluetoothActivity(name: described.name, symbol: described.symbol, connected: false, battery: nil), false)
+        // The device may still read as connected for a moment; say so once either way.
+        guard knownConnected?.contains(id) == true else { return }
+        var gone = described
+        gone.isConnected = false
+        announce(gone, connected: false)
     }
 
     // MARK: Device details

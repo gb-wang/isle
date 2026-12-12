@@ -1,43 +1,53 @@
 import AppKit
 import SwiftUI
 
-/// Every paired Bluetooth device: connected ones first with battery levels,
-/// then the rest. Clicking a device that isn't connected connects it, where the
-/// Mac can (headphones, speakers, classic keyboards and mice).
+/// The Mac's battery, then every paired Bluetooth device: connected ones first with
+/// battery levels, then the rest. Clicking a device that isn't connected connects it,
+/// where the Mac can (headphones, speakers, classic keyboards and mice).
 struct DevicesView: View {
     let model: NotchModel
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 2)
 
     var body: some View {
         let bluetooth = model.bluetooth
+        let battery = model.battery
         let output = model.volume.deviceName
-        Group {
-            if bluetooth.devices.isEmpty {
-                Text("No paired Bluetooth devices")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.white.opacity(0.45))
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                ScrollView(.vertical, showsIndicators: false) {
-                    LazyVGrid(columns: columns, spacing: 8) {
-                        ForEach(bluetooth.devices) { device in
-                            DeviceTile(
-                                device: device,
-                                isConnecting: bluetooth.connecting.contains(device.id),
-                                isSoundOutput: device.isConnected && device.name == output,
-                                connect: { bluetooth.connect(device) },
-                                disconnect: { bluetooth.disconnect(device) }
-                            )
+        HStack(alignment: .top, spacing: 18) {
+            if battery.hasBattery {
+                MacBatteryCard(battery: battery)
+                Rectangle().fill(.white.opacity(0.08)).frame(width: 1)
+            }
+            Group {
+                if bluetooth.devices.isEmpty {
+                    Text("No paired Bluetooth devices")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.45))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView(.vertical, showsIndicators: false) {
+                        LazyVGrid(columns: columns, spacing: 8) {
+                            ForEach(bluetooth.devices) { device in
+                                DeviceTile(
+                                    device: device,
+                                    isConnecting: bluetooth.connecting.contains(device.id),
+                                    isSoundOutput: device.isConnected && device.name == output,
+                                    connect: { bluetooth.connect(device) },
+                                    disconnect: { bluetooth.disconnect(device) }
+                                )
+                            }
                         }
                     }
                 }
             }
+            .frame(maxWidth: .infinity)
         }
-        // Phones, watches and LE mice don't announce themselves, so look again while this shows.
+        // Phones, watches and LE mice don't announce themselves, and the battery's wear
+        // and power draw change quietly, so look again while this shows.
         .task {
             while !Task.isCancelled {
                 bluetooth.refresh()
+                battery.refresh()
                 try? await Task.sleep(for: .seconds(2))
             }
         }
@@ -119,6 +129,18 @@ struct DeviceTile: View {
     private var status: some View {
         if isConnecting {
             Text("Connecting…").foregroundStyle(.white.opacity(0.6))
+        } else if device.isConnected, device.batteries.count > 1 {
+            // Earbuds: each bud and the case.
+            HStack(spacing: 6) {
+                ForEach(device.batteries) { part in
+                    HStack(spacing: 2) {
+                        Text(part.label.map { String($0.prefix(1)) } ?? "")
+                            .foregroundStyle(.white.opacity(0.45))
+                        Text("\(part.percent)%").monospacedDigit()
+                            .foregroundStyle(part.percent <= 20 ? .red : .white.opacity(0.75))
+                    }
+                }
+            }
         } else if device.isConnected, let battery = device.battery {
             HStack(spacing: 4) {
                 MiniBattery(percent: battery)

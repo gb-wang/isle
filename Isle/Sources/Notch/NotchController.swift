@@ -22,6 +22,7 @@ final class NotchController {
     private var holdsDayList = false
     /// Hidden with Esc: the notch stays shut until the pointer leaves and comes back.
     private var hiddenUntilLeave = false
+    private var escapeKey: EscapeHotKey?
 
     init(model: NotchModel) {
         self.model = model
@@ -40,6 +41,8 @@ final class NotchController {
         panel.orderFrontRegardless()
         installMonitors()
         trackFullCalendar()
+        escapeKey = EscapeHotKey { [weak self] in self?.escape() }
+        trackOpen()
 
         observers.append(NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -111,6 +114,19 @@ final class NotchController {
         }
     }
 
+    /// Esc belongs to the notch exactly while it's open.
+    private func trackOpen() {
+        withObservationTracking {
+            _ = model.isOpen
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.escapeKey?.isEnabled = self.model.isOpen
+                self.trackOpen()
+            }
+        }
+    }
+
     /// Esc or a click outside: the full calendar goes back to the day list, and the day
     /// list held open that way closes.
     private func dismissFullCalendar() {
@@ -128,8 +144,8 @@ final class NotchController {
             dismissFullCalendar()
             return
         }
-        // Pinned open (UI tests), the notch never hides.
-        guard !model.isPinnedOpen else { return }
+        // Esc also lets go of a notch pinned open (islectl open, UI tests).
+        model.isPinnedOpen = false
         holdsDayList = false
         hiddenUntilLeave = true
         transitionTask?.cancel()
@@ -154,23 +170,22 @@ final class NotchController {
         // Clicks elsewhere reach other apps, so only a global monitor sees them.
         if let outside = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] _ in
             guard let self, let screen = self.screen, !self.interactiveRect(on: screen).contains(NSEvent.mouseLocation) else { return }
+            // The mirror goes with a click elsewhere; a playing teleprompter stays, since
+            // you click in the call while you read.
+            if self.model.isOpen, self.model.visibleTab == .mirror {
+                self.escape()
+                return
+            }
             self.dismissFullCalendar()
         }) {
             monitors.append(outside)
         }
-        // Esc: the full calendar (which has the keyboard) goes back to the day list; any
-        // other open notch hides. Esc pressed in another app reaches Isle only with
-        // Accessibility access, which the system HUD already asks for; that app gets it too.
+        // Esc: EscapeHotKey takes it while the notch is open. This catches it too when the
+        // full calendar has the keyboard and the hot key couldn't be registered.
         if let escape = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
             guard event.keyCode == 53, let self, self.model.isOpen else { return event }
             self.escape()
             return nil
-        }) {
-            monitors.append(escape)
-        }
-        if let escape = NSEvent.addGlobalMonitorForEvents(matching: .keyDown, handler: { [weak self] event in
-            guard event.keyCode == 53, let self, self.model.isOpen else { return }
-            self.escape()
         }) {
             monitors.append(escape)
         }
@@ -209,7 +224,7 @@ final class NotchController {
     }
 
     private var wantsOpen: Bool {
-        if model.isPinnedOpen || showsFullCalendar || holdsDayList { return true }
+        if model.isPinnedOpen || showsFullCalendar || holdsDayList || model.holdsOpen { return true }
         if hiddenUntilLeave { return false }
         if isPointerInside {
             return model.isOpen || model.prefs.openOnHover

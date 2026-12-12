@@ -50,7 +50,7 @@ final class DebugCommands {
         case "low": model.show(.power(.lowBattery), for: 3)
         case "tab-media": model.tab = .media
         case "tab-devices": model.tab = .devices
-        case "tab-batteries": model.tab = .batteries
+        case "tab-batteries": model.tab = .devices
         case "tab-calendar": model.tab = .calendar
         case "tab-full-calendar": model.tab = .fullCalendar
         case "calendar-day": model.calendar.browser.mode = .day
@@ -61,6 +61,12 @@ final class DebugCommands {
         case "calendar-previous": model.calendar.browser.step(-1)
         case "calendar-today": model.calendar.browser.today()
         case "tab-downloads": model.tab = .downloads
+        case "tab-timers": model.tab = .timers
+        case "tab-mirror": model.tab = .mirror
+        case "tab-teleprompter": model.tab = .teleprompter
+        case "teleprompter-play": model.teleprompter.toggle()
+        // A Pomodoro or countdown 5 seconds from done, a stopwatch at 1:23, a reminder to drink.
+        case "pomodoro", "countdown", "stopwatch", "water": model.timers.preview(command)
         case "download": model.downloads.preview("start")
         case "download-done": model.downloads.preview("done")
         case "download-off": model.downloads.preview("off")

@@ -23,10 +23,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let downloads = ArdiaDownloads()
         let menuBar = MenuBarSpace()
         let calendar = Self.makeCalendar()
+        let timers = FocusTimers(prefs: prefs)
+        let camera = CameraMirror()
+        let teleprompter = Teleprompter(prefs: prefs)
         let model = NotchModel(
             prefs: prefs, volume: volume, brightness: brightness,
             nowPlaying: nowPlaying, bluetooth: bluetooth, battery: battery, downloads: downloads,
-            menuBar: menuBar, calendar: calendar
+            menuBar: menuBar, calendar: calendar, timers: timers,
+            camera: camera, teleprompter: teleprompter
         )
         menuBar.isNeeded = { [weak model] in model?.showsLastingWings ?? false }
         let systemHUD = SystemHUD(model: model)
@@ -83,6 +87,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.show(.download(DownloadActivity(filename: item.filename)), for: 3)
         }
 
+        // A timer ending or a reminder to drink: say so on the closed notch, and open
+        // to it. Not while it's open, so the tab doesn't change under the pointer.
+        timers.onAlert = { [weak model] alert in
+            guard let model, model.prefs.showTimers, !model.isOpen else { return }
+            model.tab = .timers
+            switch alert {
+            case .phaseDone: model.timers.mode = .pomodoro
+            case .countdownDone: model.timers.mode = .countdown
+            case .drink: model.timers.mode = .water
+            }
+            model.show(.timer(alert), for: 5)
+        }
+
         nowPlaying.start()
         bluetooth.start()
         battery.start()
@@ -91,6 +108,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar.start()
         recorder.start()
         calendar.start()
+        timers.start()
 
         prefs.onChange = { [weak self] in self?.applyPreferences() }
         applyPreferences()
@@ -135,6 +153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         model?.nowPlaying.stop()
         model?.calendar.stop()
+        model?.timers.stop()
         recorder.stop()
     }
 
@@ -144,6 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch url.host() {
         case "screen-time": settings?.show(.screenTime)
         case "calendar": settings?.show(.calendar)
+        case "teleprompter", "mirror": settings?.show(.mirror)
         default: settings?.show()
         }
     }
@@ -154,6 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         systemHUD?.update()
         model?.nowPlaying.preferencesChanged()
         model?.downloads.isEnabled = prefs.showDownloads
+        model?.timers.preferencesChanged()
     }
 
     /// Isle shows no menu bar, but text fields (the btd token) find Paste, Copy, Cut,

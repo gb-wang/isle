@@ -2,7 +2,10 @@ import AppKit
 import SwiftUI
 
 enum NotchTab: Equatable {
-    case media, devices, batteries, downloads
+    /// The Mac's battery and the Bluetooth devices, with theirs.
+    case media, devices, downloads, timers
+    /// The camera, with a ring light; and a script scrolling under the camera.
+    case mirror, teleprompter
     /// btd's day list; the calendar button again opens `fullCalendar`.
     case calendar, fullCalendar
 }
@@ -32,6 +35,7 @@ enum Activity: Equatable {
     case bluetooth(BluetoothActivity)
     case power(PowerActivity)
     case download(DownloadActivity)
+    case timer(TimerAlert)
 
     /// Activities with the same key update in place instead of animating in again.
     var key: String {
@@ -41,6 +45,7 @@ enum Activity: Equatable {
         case .bluetooth: "bluetooth"
         case .power: "power"
         case .download: "download"
+        case .timer: "timer"
         }
     }
 }
@@ -52,6 +57,8 @@ enum NotchPresentation: Equatable {
     case live
     /// A download running in Ardia, in place of now playing.
     case downloading
+    /// A Pomodoro, countdown or stopwatch running, in place of now playing.
+    case timing
     case peek(Activity)
     case open
 
@@ -60,6 +67,7 @@ enum NotchPresentation: Equatable {
         case .idle: "idle"
         case .live: "live"
         case .downloading: "downloading"
+        case .timing: "timing"
         case .open: "open"
         case .peek(let activity): activity.key
         }
@@ -149,6 +157,9 @@ final class NotchModel {
     let downloads: ArdiaDownloads
     let menuBar: MenuBarSpace
     let calendar: BtdCalendar
+    let timers: FocusTimers
+    let camera: CameraMirror
+    let teleprompter: Teleprompter
 
     var geometry = NotchGeometry.fallback
     var tab = NotchTab.media
@@ -164,7 +175,8 @@ final class NotchModel {
     init(
         prefs: Preferences, volume: VolumeController, brightness: BrightnessController,
         nowPlaying: NowPlaying, bluetooth: BluetoothMonitor, battery: BatteryMonitor,
-        downloads: ArdiaDownloads, menuBar: MenuBarSpace, calendar: BtdCalendar
+        downloads: ArdiaDownloads, menuBar: MenuBarSpace, calendar: BtdCalendar, timers: FocusTimers,
+        camera: CameraMirror, teleprompter: Teleprompter
     ) {
         self.prefs = prefs
         self.volume = volume
@@ -175,6 +187,9 @@ final class NotchModel {
         self.downloads = downloads
         self.menuBar = menuBar
         self.calendar = calendar
+        self.timers = timers
+        self.camera = camera
+        self.teleprompter = teleprompter
     }
 
     /// The tab to show: Downloads goes back to the player once its list empties, and
@@ -182,10 +197,20 @@ final class NotchModel {
     var visibleTab: NotchTab {
         if tab == .downloads && downloads.items.isEmpty { return .media }
         if (tab == .calendar || tab == .fullCalendar) && !prefs.showCalendar { return .media }
+        if tab == .timers && !prefs.showTimers { return .media }
+        if tab == .mirror && !prefs.showMirror { return .media }
+        if tab == .teleprompter && !prefs.showTeleprompter { return .media }
         return tab
     }
 
     /// The calendar button: the day list, then the full calendar, then the list again.
+    /// The mirror, and a teleprompter while it plays, stay open when the pointer leaves:
+    /// you look at the camera, not the notch. Esc closes them.
+    var holdsOpen: Bool {
+        guard isOpen else { return false }
+        return visibleTab == .mirror || (visibleTab == .teleprompter && teleprompter.isPlaying)
+    }
+
     func toggleCalendar() {
         tab = visibleTab == .calendar ? .fullCalendar : .calendar
     }
@@ -194,16 +219,18 @@ final class NotchModel {
         if isOpen { return .open }
         if let activity { return .peek(activity) }
         if wantsDownloading, WingFit.fits(downloadWing, height: geometry.notchSize.height) { return .downloading }
+        if wantsTiming, WingFit.fits(timerWing, height: geometry.notchSize.height) { return .timing }
         if wantsLive, WingFit.fits(liveWing, height: geometry.notchSize.height) { return .live }
         return .idle
     }
 
     private var wantsDownloading: Bool { prefs.showDownloads && !downloads.active.isEmpty }
     private var wantsLive: Bool { prefs.showLiveActivity && nowPlaying.isLiveActive }
+    private var wantsTiming: Bool { prefs.showTimers && prefs.showTimerInClosedNotch && timers.isAnyRunning }
 
     /// Whether the closed notch would show something lasting that the front
     /// app's menus can crowd.
-    var showsLastingWings: Bool { !isOpen && (wantsDownloading || wantsLive) }
+    var showsLastingWings: Bool { !isOpen && (wantsDownloading || wantsTiming || wantsLive) }
 
     /// Kept clear between the front app's last menu title and the wings.
     /// Titles carry about 10 points of padding of their own, so with the wing's
@@ -226,6 +253,9 @@ final class NotchModel {
     var liveWing: CGFloat { min(geometry.notchSize.height + 10, wingRoom) }
     var downloadWing: CGFloat { min(Self.fullDownloadWing(height: geometry.notchSize.height), wingRoom) }
 
+    /// Room for the time ("24:13", "1:02:03") beside the notch.
+    var timerWing: CGFloat { min(geometry.notchSize.height + 30, wingRoom) }
+
     static func fullDownloadWing(height: CGFloat) -> CGFloat { height + 34 }
 
     var metrics: NotchMetrics { metrics(for: presentation) }
@@ -246,6 +276,8 @@ final class NotchModel {
             return closed(wing: liveWing)
         case .downloading:
             return closed(wing: downloadWing)
+        case .timing:
+            return closed(wing: timerWing)
         case .peek(.hud):
             return closed(wing: prefs.hudShowsPercentage ? 100 : 80)
         case .peek(.bluetooth):
@@ -254,18 +286,45 @@ final class NotchModel {
             return closed(wing: 104)
         case .peek(.download):
             return closed(wing: 132)
+        case .peek(.timer):
+            return closed(wing: 128)
         case .open:
             switch visibleTab {
             case .calendar:
+                // Tall enough to list a good stretch of the day's events and work items
+                // without scrolling; never taller than the full calendar.
                 return NotchMetrics(
-                    size: CGSize(width: max(notch.width + 480, 660), height: notch.height + 214),
+                    size: CGSize(width: max(notch.width + 540, 720),
+                                 height: min(notch.height + 440, fullCalendarSize.height)),
                     topRadius: 10, bottomRadius: 26
                 )
             case .fullCalendar:
                 return NotchMetrics(size: fullCalendarSize, topRadius: 10, bottomRadius: 28)
+            case .timers:
+                return NotchMetrics(
+                    size: CGSize(width: max(notch.width + 420, 600), height: notch.height + 156),
+                    topRadius: 10, bottomRadius: 26
+                )
+            case .mirror:
+                // Room for a 16:9 picture under the header, with a ring around it.
+                return NotchMetrics(
+                    size: CGSize(width: max(notch.width + 420, 600), height: notch.height + 330),
+                    topRadius: 10, bottomRadius: 30
+                )
+            case .teleprompter:
+                return NotchMetrics(
+                    size: CGSize(width: max(notch.width + 460, 640), height: notch.height + 230),
+                    topRadius: 10, bottomRadius: 26
+                )
+            case .devices:
+                // The battery card beside two columns of devices.
+                return NotchMetrics(
+                    size: CGSize(width: max(notch.width + 480, 680), height: notch.height + 168),
+                    topRadius: 10, bottomRadius: 26
+                )
             default:
                 return NotchMetrics(
-                    size: CGSize(width: max(notch.width + 380, 560), height: notch.height + 136),
+                    size: CGSize(width: max(notch.width + 420, 600), height: notch.height + 136),
                     topRadius: 10, bottomRadius: 26
                 )
             }
@@ -313,6 +372,7 @@ final class NotchModel {
         isOpen = false
         // The full calendar is for the moment; the notch opens to the day list again, on today.
         if tab == .fullCalendar { tab = .calendar }
+        teleprompter.pause()
         calendar.browser.reset()
     }
 }

@@ -32,6 +32,7 @@ targets:
         LSUIElement: true
         LSApplicationCategoryType: public.app-category.utilities
         NSBluetoothAlwaysUsageDescription: Isle shows Bluetooth devices in the notch as they connect and disconnect.
+        NSCameraUsageDescription: Isle shows your camera in the notch's mirror, so you can check how you look before a call. Nothing is recorded or sent anywhere.
         NSAppleEventsUsageDescription: Isle reads whether the playing song is a favorite in Music and changes it when you ask, and, when btd records websites, reads the front browser tab's address.
         CFBundleURLTypes:
           - CFBundleURLName: $(PRODUCT_BUNDLE_IDENTIFIER)
@@ -40,8 +41,8 @@ targets:
         NSHumanReadableCopyright: Made for the MacBook notch.
     settings:
       base:
-        # build.sh sets these three for the Dev build. They're Isle's own settings, so
-        # overriding them doesn't reach the BtdKit and GRDB package targets.
+        # build.sh sets these three. They're Isle's own settings, so overriding them
+        # doesn't reach the BtdKit and GRDB package targets.
         ISLE_PRODUCT_NAME: Isle
         ISLE_BUNDLE_ID: com.gbwang.isle
         ISLE_SIGN_IDENTITY: "-"
@@ -63,7 +64,6 @@ targets:
       configs:
         Debug:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
-          ISLE_URL_SCHEME: isle-dev
     dependencies:
       - package: BtdKit
       - sdk: IOBluetooth.framework
@@ -85,6 +85,7 @@ targets:
       - path: Tests/IsleTests
       - path: Isle/Sources/Calendar/CalendarRules.swift
       - path: Isle/Sources/Calendar/CalendarAccess.swift
+      - path: Isle/Sources/Timers/TimerRules.swift
     dependencies:
       - package: BtdKit
     settings:

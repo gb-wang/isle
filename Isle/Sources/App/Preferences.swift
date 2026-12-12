@@ -36,6 +36,59 @@ final class Preferences {
     var showLowBatteryAlert: Bool { didSet { save(showLowBatteryAlert, "showLowBatteryAlert") } }
     var lowBatteryThreshold: Int { didSet { save(lowBatteryThreshold, "lowBatteryThreshold") } }
 
+    // Timers
+    /// The Timers tab, and a running timer on the closed notch.
+    var showTimers: Bool { didSet { save(showTimers, "showTimers") } }
+    var showTimerInClosedNotch: Bool { didSet { save(showTimerInClosedNotch, "showTimerInClosedNotch") } }
+    var timerSound: Bool { didSet { save(timerSound, "timerSound") } }
+    var pomodoroFocusMinutes: Int { didSet { save(pomodoroFocusMinutes, "pomodoroFocusMinutes") } }
+    var pomodoroShortBreakMinutes: Int { didSet { save(pomodoroShortBreakMinutes, "pomodoroShortBreakMinutes") } }
+    var pomodoroLongBreakMinutes: Int { didSet { save(pomodoroLongBreakMinutes, "pomodoroLongBreakMinutes") } }
+    var pomodoroLongBreakEvery: Int { didSet { save(pomodoroLongBreakEvery, "pomodoroLongBreakEvery") } }
+    /// The next phase starts by itself when one ends.
+    var pomodoroAutoStart: Bool { didSet { save(pomodoroAutoStart, "pomodoroAutoStart") } }
+    /// The countdown's length, kept for next time.
+    var lastCountdownSeconds: Int { didSet { save(lastCountdownSeconds, "lastCountdownSeconds") } }
+    /// Glasses a day.
+    var waterGoal: Int { didSet { save(waterGoal, "waterGoal") } }
+    var waterGlassML: Int { didSet { save(waterGlassML, "waterGlassML") } }
+    /// Minutes between reminders to drink; 0 turns them off.
+    var waterReminderMinutes: Int { didSet { save(waterReminderMinutes, "waterReminderMinutes") } }
+
+    // Mirror and teleprompter
+    var showMirror: Bool { didSet { save(showMirror, "showMirror") } }
+    /// The preview as a mirror shows you, not as the camera sees you.
+    var mirrorFlip: Bool { didSet { save(mirrorFlip, "mirrorFlip") } }
+    var ringLight: Bool { didSet { save(ringLight, "ringLight") } }
+    /// 0.2 to 1.
+    var ringLightBrightness: Double { didSet { save(ringLightBrightness, "ringLightBrightness") } }
+    /// 0 cool white to 1 warm.
+    var ringLightWarmth: Double { didSet { save(ringLightWarmth, "ringLightWarmth") } }
+    var showTeleprompter: Bool { didSet { save(showTeleprompter, "showTeleprompter") } }
+    var teleprompterScript: String { didSet { save(teleprompterScript, "teleprompterScript") } }
+    /// Points a second.
+    var teleprompterSpeed: Int { didSet { save(teleprompterSpeed, "teleprompterSpeed") } }
+    var teleprompterFontSize: Int { didSet { save(teleprompterFontSize, "teleprompterFontSize") } }
+    /// Mirrored text, for a beam-splitter teleprompter glass.
+    var teleprompterFlip: Bool { didSet { save(teleprompterFlip, "teleprompterFlip") } }
+
+    static let sampleScript = """
+    Write your script in Settings › Mirror & Teleprompter, or press the pencil below.
+
+    It scrolls up right under the camera, so your eyes stay close to the lens while you read. Press play to start, drag the text to move it, and change the speed and size with the buttons.
+
+    Esc puts it away.
+    """
+
+    var pomodoroLengths: PomodoroLengths {
+        PomodoroLengths(
+            focus: TimeInterval(pomodoroFocusMinutes * 60),
+            shortBreak: TimeInterval(pomodoroShortBreakMinutes * 60),
+            longBreak: TimeInterval(pomodoroLongBreakMinutes * 60),
+            longBreakEvery: pomodoroLongBreakEvery
+        )
+    }
+
     var hasCompletedSetup: Bool { didSet { save(hasCompletedSetup, "hasCompletedSetup") } }
 
     private init() {
@@ -57,6 +110,28 @@ final class Preferences {
         showChargingActivity = d.object(forKey: "showChargingActivity") as? Bool ?? true
         showLowBatteryAlert = d.object(forKey: "showLowBatteryAlert") as? Bool ?? true
         lowBatteryThreshold = d.object(forKey: "lowBatteryThreshold") as? Int ?? 20
+        showTimers = d.object(forKey: "showTimers") as? Bool ?? true
+        showTimerInClosedNotch = d.object(forKey: "showTimerInClosedNotch") as? Bool ?? true
+        timerSound = d.object(forKey: "timerSound") as? Bool ?? true
+        pomodoroFocusMinutes = d.object(forKey: "pomodoroFocusMinutes") as? Int ?? 25
+        pomodoroShortBreakMinutes = d.object(forKey: "pomodoroShortBreakMinutes") as? Int ?? 5
+        pomodoroLongBreakMinutes = d.object(forKey: "pomodoroLongBreakMinutes") as? Int ?? 15
+        pomodoroLongBreakEvery = d.object(forKey: "pomodoroLongBreakEvery") as? Int ?? 4
+        pomodoroAutoStart = d.object(forKey: "pomodoroAutoStart") as? Bool ?? false
+        lastCountdownSeconds = d.object(forKey: "lastCountdownSeconds") as? Int ?? 5 * 60
+        waterGoal = d.object(forKey: "waterGoal") as? Int ?? 8
+        waterGlassML = d.object(forKey: "waterGlassML") as? Int ?? 250
+        waterReminderMinutes = d.object(forKey: "waterReminderMinutes") as? Int ?? 60
+        showMirror = d.object(forKey: "showMirror") as? Bool ?? true
+        mirrorFlip = d.object(forKey: "mirrorFlip") as? Bool ?? true
+        ringLight = d.object(forKey: "ringLight") as? Bool ?? false
+        ringLightBrightness = d.object(forKey: "ringLightBrightness") as? Double ?? 0.9
+        ringLightWarmth = d.object(forKey: "ringLightWarmth") as? Double ?? 0.35
+        showTeleprompter = d.object(forKey: "showTeleprompter") as? Bool ?? true
+        teleprompterScript = d.string(forKey: "teleprompterScript") ?? Self.sampleScript
+        teleprompterSpeed = d.object(forKey: "teleprompterSpeed") as? Int ?? 30
+        teleprompterFontSize = d.object(forKey: "teleprompterFontSize") as? Int ?? 22
+        teleprompterFlip = d.object(forKey: "teleprompterFlip") as? Bool ?? false
         hasCompletedSetup = d.bool(forKey: "hasCompletedSetup")
     }
 
