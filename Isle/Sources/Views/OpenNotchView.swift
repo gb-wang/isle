@@ -30,6 +30,8 @@ struct OpenNotchView: View {
                     CalendarPanelView(model: model).modifier(TabMargins())
                 case .fullCalendar:
                     FullCalendarView(model: model).modifier(TabMargins(horizontal: 34, top: 14, bottom: 26))
+                case .launcher:
+                    LauncherView(launcher: model.launcher).modifier(TabMargins(horizontal: 18, top: 6, bottom: 12))
                 }
             }
             .transition(.opacity)
@@ -41,6 +43,12 @@ struct OpenNotchView: View {
         HStack(spacing: 0) {
             HStack(spacing: 2) {
                 HeaderButton(symbol: "music.note", isSelected: tab == .media, help: "Now Playing") { model.tab = .media }
+                if model.prefs.showLauncher {
+                    HeaderButton(symbol: "magnifyingglass", isSelected: tab == .launcher, help: launcherHelp) {
+                        if tab == .launcher { model.tab = .media } else { model.showLauncher() }
+                    }
+                    .accessibilityIdentifier("tab.launcher")
+                }
                 if model.prefs.showCalendar {
                     HeaderButton(
                         symbol: tab == .fullCalendar ? "calendar.day.timeline.left" : "calendar",
@@ -98,6 +106,13 @@ struct OpenNotchView: View {
             .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .padding(.horizontal, 12)
+    }
+}
+
+extension OpenNotchView {
+    fileprivate var launcherHelp: String {
+        let shortcut = LauncherShortcut(rawValue: model.prefs.launcherShortcut)?.combo
+        return shortcut.map { "Search (\($0.title))" } ?? "Search"
     }
 }
 

@@ -8,6 +8,8 @@ enum NotchTab: Equatable {
     case mirror, teleprompter
     /// btd's day list; the calendar button again opens `fullCalendar`.
     case calendar, fullCalendar
+    /// Search over apps, files, the clipboard, emoji and btd; it takes the keyboard.
+    case launcher
 }
 
 enum HUDKind: Equatable {
@@ -160,6 +162,7 @@ final class NotchModel {
     let timers: FocusTimers
     let camera: CameraMirror
     let teleprompter: Teleprompter
+    let launcher: LauncherModel
 
     var geometry = NotchGeometry.fallback
     var tab = NotchTab.media
@@ -171,12 +174,14 @@ final class NotchModel {
     @ObservationIgnored var openSettings: () -> Void = {}
     @ObservationIgnored var openSettingsPane: (SettingsPane) -> Void = { _ in }
     @ObservationIgnored private var dismissTask: Task<Void, Never>?
+    /// The tab to go back to when the launcher closes.
+    @ObservationIgnored private var tabBeforeLauncher = NotchTab.media
 
     init(
         prefs: Preferences, volume: VolumeController, brightness: BrightnessController,
         nowPlaying: NowPlaying, bluetooth: BluetoothMonitor, battery: BatteryMonitor,
         downloads: ArdiaDownloads, menuBar: MenuBarSpace, calendar: BtdCalendar, timers: FocusTimers,
-        camera: CameraMirror, teleprompter: Teleprompter
+        camera: CameraMirror, teleprompter: Teleprompter, launcher: LauncherModel
     ) {
         self.prefs = prefs
         self.volume = volume
@@ -190,6 +195,7 @@ final class NotchModel {
         self.timers = timers
         self.camera = camera
         self.teleprompter = teleprompter
+        self.launcher = launcher
     }
 
     /// The tab to show: Downloads goes back to the player once its list empties, and
@@ -200,6 +206,7 @@ final class NotchModel {
         if tab == .timers && !prefs.showTimers { return .media }
         if tab == .mirror && !prefs.showMirror { return .media }
         if tab == .teleprompter && !prefs.showTeleprompter { return .media }
+        if tab == .launcher && !prefs.showLauncher { return .media }
         return tab
     }
 
@@ -208,7 +215,7 @@ final class NotchModel {
     /// you look at the camera, not the notch. Esc closes them.
     var holdsOpen: Bool {
         guard isOpen else { return false }
-        return visibleTab == .mirror || (visibleTab == .teleprompter && teleprompter.isPlaying)
+        return visibleTab == .mirror || visibleTab == .launcher || (visibleTab == .teleprompter && teleprompter.isPlaying)
     }
 
     func toggleCalendar() {
@@ -300,6 +307,11 @@ final class NotchModel {
                 )
             case .fullCalendar:
                 return NotchMetrics(size: fullCalendarSize, topRadius: 10, bottomRadius: 28)
+            case .launcher:
+                return NotchMetrics(
+                    size: CGSize(width: max(notch.width + 560, 760), height: min(notch.height + 430, fullCalendarSize.height)),
+                    topRadius: 10, bottomRadius: 26
+                )
             case .timers:
                 return NotchMetrics(
                     size: CGSize(width: max(notch.width + 420, 600), height: notch.height + 156),
@@ -368,8 +380,27 @@ final class NotchModel {
         }
     }
 
+    /// Opens the notch on the launcher, at the root search or one of its screens.
+    func showLauncher(_ screen: LauncherScreen = .root) {
+        guard prefs.showLauncher else { return }
+        willShowLauncher()
+        if tab != .launcher { tabBeforeLauncher = tab == .fullCalendar ? .calendar : tab }
+        launcher.prepare(screen)
+        tab = .launcher
+        open()
+    }
+
+    var showsLauncher: Bool { isOpen && visibleTab == .launcher }
+
+    /// Called as the notch's launcher shows, so the centered one (same model) puts itself away.
+    @ObservationIgnored var willShowLauncher: () -> Void = {}
+
     func close() {
         isOpen = false
+        if tab == .launcher {
+            tab = tabBeforeLauncher
+            launcher.hidden()
+        }
         // The full calendar is for the moment; the notch opens to the day list again, on today.
         if tab == .fullCalendar { tab = .calendar }
         teleprompter.pause()

@@ -26,10 +26,19 @@ final class NotchPanel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
     }
 
-    /// Only the full calendar takes the keyboard, for Esc; the rest of the notch never does.
+    /// Only the full calendar (for Esc) and the launcher take the keyboard; the rest of the
+    /// notch never does.
     var acceptsKey = false
     override var canBecomeKey: Bool { acceptsKey }
     override var canBecomeMain: Bool { false }
+
+    /// The launcher's keys (arrows, Return), before the search field sees them. True when handled.
+    var keyHandler: ((NSEvent) -> Bool)?
+
+    override func sendEvent(_ event: NSEvent) {
+        if event.type == .keyDown, let keyHandler, keyHandler(event) { return }
+        super.sendEvent(event)
+    }
 }
 
 /// Lets the first click on a button work even though the app isn't active.

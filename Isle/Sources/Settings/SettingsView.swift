@@ -2,13 +2,14 @@ import ServiceManagement
 import SwiftUI
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, huds, media, devices, battery, calendar, timers, mirror, screenTime, about
+    case general, launcher, huds, media, devices, battery, calendar, timers, mirror, screenTime, about
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .general: "General"
+        case .launcher: "Search & Clipboard"
         case .huds: "Volume & Brightness"
         case .media: "Media"
         case .devices: "Devices"
@@ -24,6 +25,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .general: "gearshape.fill"
+        case .launcher: "magnifyingglass"
         case .huds: "speaker.wave.2.fill"
         case .media: "music.note"
         case .devices: "headphones"
@@ -39,6 +41,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .general: .gray
+        case .launcher: .cyan
         case .huds: .blue
         case .media: .pink
         case .devices: .indigo
@@ -81,6 +84,7 @@ struct SettingsView: View {
             Form {
                 switch pane ?? .general {
                 case .general: GeneralPane(prefs: prefs, systemHUD: systemHUD)
+                case .launcher: LauncherPane(prefs: prefs, launcher: model.launcher, systemHUD: systemHUD)
                 case .huds: HUDPane(prefs: prefs, systemHUD: systemHUD)
                 case .media: MediaPane(prefs: prefs, nowPlaying: model.nowPlaying)
                 case .devices: DevicesPane(prefs: prefs, bluetooth: model.bluetooth)
@@ -117,7 +121,7 @@ private struct SettingsIcon: View {
     }
 }
 
-private struct PermissionRow: View {
+struct PermissionRow: View {
     var title: String
     var detail: String
     var isGranted: Bool

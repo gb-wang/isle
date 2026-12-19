@@ -1,4 +1,6 @@
 import AppKit
+import BtdKit
+import OSLog
 import SwiftUI
 
 /// Places the notch panel on the notched screen and opens or closes the notch
@@ -23,6 +25,10 @@ final class NotchController {
     /// Hidden with Esc: the notch stays shut until the pointer leaves and comes back.
     private var hiddenUntilLeave = false
     private var escapeKey: EscapeHotKey?
+    private var launcherKey: GlobalHotKey?
+    private var clipboardKey: GlobalHotKey?
+    private var emojiKey: GlobalHotKey?
+    private let log = Logger(subsystem: "com.gbwang.isle", category: "launcher")
 
     init(model: NotchModel) {
         self.model = model
@@ -40,8 +46,12 @@ final class NotchController {
         placeOnScreen()
         panel.orderFrontRegardless()
         installMonitors()
-        trackFullCalendar()
+        trackKeyboard()
         escapeKey = EscapeHotKey { [weak self] in self?.escape() }
+        launcherKey = GlobalHotKey(number: 10) { [weak self] in self?.toggleLauncher(.root) }
+        clipboardKey = GlobalHotKey(number: 11) { [weak self] in self?.toggleLauncher(.clipboard) }
+        emojiKey = GlobalHotKey(number: 12) { [weak self] in self?.toggleLauncher(.emoji) }
+        panel.keyHandler = { [weak self] event in self?.launcherKeyDown(event) ?? false }
         trackOpen()
 
         observers.append(NotificationCenter.default.addObserver(
@@ -93,25 +103,110 @@ final class NotchController {
     }
 
     private var showsFullCalendar: Bool { model.isOpen && model.visibleTab == .fullCalendar }
+    private var wantsKeyboard: Bool { showsFullCalendar || model.showsLauncher }
 
-    /// The full calendar takes the keyboard while it shows, so Esc reaches it; the panel
-    /// is non-activating, so the app in front stays in front.
-    private func trackFullCalendar() {
+    /// The full calendar and the launcher take the keyboard while they show, so Esc and
+    /// typing reach them; the panel is non-activating, so the app in front stays in front
+    /// and gets the keyboard back after.
+    private func trackKeyboard() {
         withObservationTracking {
-            _ = showsFullCalendar
+            _ = wantsKeyboard
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
-                if self.showsFullCalendar {
+                if self.wantsKeyboard {
                     self.panel.acceptsKey = true
                     self.panel.makeKey()
+                    // A login item's first key request can be dropped; ask again next turn.
+                    Task { @MainActor in if self.wantsKeyboard, !self.panel.isKeyWindow { self.panel.makeKey() } }
                 } else {
                     self.panel.acceptsKey = false
                     if self.panel.isKeyWindow { self.panel.resignKey() }
                 }
-                self.trackFullCalendar()
+                self.trackKeyboard()
             }
         }
+    }
+
+    /// The centered launcher, for the Clipboard History and Emoji shortcuts when Settings
+    /// sends them there.
+    var openCentered: ((LauncherScreen) -> Void)?
+
+    /// The shortcuts from Settings; any another app already holds are left out, and so is
+    /// one the centered launcher took (`taken`).
+    func applyShortcuts(taken: HotKeyCombo?) {
+        let prefs = model.prefs
+        let on = prefs.showLauncher
+        let screensOn = prefs.screenShortcutsInCenter ? prefs.showsCenterLauncher : on
+        func combo(_ raw: String) -> HotKeyCombo? {
+            let combo = LauncherShortcut(rawValue: raw)?.combo
+            return combo == taken ? nil : combo
+        }
+        let wanted: [(GlobalHotKey?, String, HotKeyCombo?)] = [
+            (launcherKey, "launcher", on ? combo(prefs.launcherShortcut) : nil),
+            (clipboardKey, "clipboard", screensOn && prefs.clipboardHistory ? combo(prefs.clipboardShortcut) : nil),
+            (emojiKey, "emoji", screensOn ? combo(prefs.emojiShortcut) : nil),
+        ]
+        for (key, name, combo) in wanted {
+            let ok = key?.set(combo) ?? false
+            if let combo {
+                if ok {
+                    log.info("\(name, privacy: .public) shortcut \(combo.title, privacy: .public) registered")
+                } else {
+                    log.error("\(name, privacy: .public) shortcut \(combo.title, privacy: .public) is taken by another app")
+                }
+            }
+        }
+    }
+
+    /// A shortcut: opens the launcher on its screen, or closes it if that's what shows.
+    func toggleLauncher(_ screen: LauncherScreen) {
+        if screen != .root, model.prefs.screenShortcutsInCenter, let openCentered {
+            closeLauncher()
+            openCentered(screen)
+            return
+        }
+        if model.showsLauncher, model.launcher.screen == screen || screen == .root {
+            closeLauncher()
+            return
+        }
+        transitionTask?.cancel()
+        transitionTask = nil
+        hiddenUntilLeave = false
+        holdsDayList = false
+        model.showLauncher(screen)
+        updatePointer()
+    }
+
+    func closeLauncher() {
+        guard model.showsLauncher else { return }
+        transitionTask?.cancel()
+        transitionTask = nil
+        // Under the pointer, it would open again at once on hover.
+        if let screen, interactiveRect(on: screen).contains(NSEvent.mouseLocation) { hiddenUntilLeave = true }
+        model.close()
+        panel.acceptsKey = false
+        if panel.isKeyWindow { panel.resignKey() }
+        updatePointer()
+    }
+
+    /// Opens the notch's full calendar on an event, from either launcher.
+    func showEvent(_ event: CalendarEvent) {
+        let calendar = model.calendar
+        calendar.browser.select(DayKey.string(for: event.startDate ?? .now))
+        calendar.browser.event = event
+        transitionTask?.cancel()
+        transitionTask = nil
+        hiddenUntilLeave = false
+        model.tab = .fullCalendar
+        model.open()
+        updatePointer()
+    }
+
+    /// Arrows, Return, and Backspace in an empty field, while the launcher shows.
+    private func launcherKeyDown(_ event: NSEvent) -> Bool {
+        guard model.showsLauncher else { return false }
+        return model.launcher.handleKey(event, in: panel)
     }
 
     /// Esc belongs to the notch exactly while it's open.
@@ -140,6 +235,10 @@ final class NotchController {
     }
 
     private func escape() {
+        if model.showsLauncher {
+            if !model.launcher.escape() { closeLauncher() }
+            return
+        }
         if showsFullCalendar {
             dismissFullCalendar()
             return
@@ -172,6 +271,10 @@ final class NotchController {
             guard let self, let screen = self.screen, !self.interactiveRect(on: screen).contains(NSEvent.mouseLocation) else { return }
             // The mirror goes with a click elsewhere; a playing teleprompter stays, since
             // you click in the call while you read.
+            if self.model.showsLauncher {
+                self.closeLauncher()
+                return
+            }
             if self.model.isOpen, self.model.visibleTab == .mirror {
                 self.escape()
                 return

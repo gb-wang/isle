@@ -5,10 +5,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let prefs = Preferences.shared
     private var model: NotchModel?
     private var notch: NotchController?
+    private var centerLauncher: CenterLauncherController?
     private var systemHUD: SystemHUD?
     private var settings: SettingsWindowController?
     private let recorder = ScreenTimeRecorder()
     private let statusItem = StatusItemController()
+    /// Keeps what's copied from launch, whether or not the launcher has been opened.
+    private let clipboard = ClipboardHistory()
     #if DEBUG
     private var debugCommands: DebugCommands?
     #endif
@@ -26,11 +29,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let timers = FocusTimers(prefs: prefs)
         let camera = CameraMirror()
         let teleprompter = Teleprompter(prefs: prefs)
+        let mail = BtdMail(calendar: calendar)
+        let launcher = LauncherModel(prefs: prefs, clipboard: clipboard, calendar: calendar, mail: mail)
         let model = NotchModel(
             prefs: prefs, volume: volume, brightness: brightness,
             nowPlaying: nowPlaying, bluetooth: bluetooth, battery: battery, downloads: downloads,
             menuBar: menuBar, calendar: calendar, timers: timers,
-            camera: camera, teleprompter: teleprompter
+            camera: camera, teleprompter: teleprompter, launcher: launcher
         )
         menuBar.isNeeded = { [weak model] in model?.showsLastingWings ?? false }
         let systemHUD = SystemHUD(model: model)
@@ -41,13 +46,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         model.openSettings = { [weak settings] in settings?.show() }
         model.openSettingsPane = { [weak settings] pane in settings?.show(pane) }
+        launcher.openSettingsPane = { [weak settings] pane in settings?.show(pane) }
         // isle://screen-time, which btd's menu bar opens in place of btd Recorder.
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(handleURL(_:reply:)),
             forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL)
         )
         statusItem.onOpenSettings = { [weak settings] in settings?.show() }
-        notch = NotchController(model: model)
+        let notch = NotchController(model: model)
+        let center = CenterLauncherController(launcher: launcher, prefs: prefs)
+        self.notch = notch
+        centerLauncher = center
+        // One launcher model, shown in the notch or in the middle of the screen, never both.
+        center.willShow = { [weak notch] in notch?.closeLauncher() }
+        model.willShowLauncher = { [weak center] in center?.hide() }
+        notch.openCentered = { [weak center] screen in center?.toggle(screen) }
+        launcher.close = { [weak notch, weak center] in
+            if let center, center.isShown { center.hide() } else { notch?.closeLauncher() }
+        }
+        launcher.setVolume = { [weak model] percent in
+            guard let model else { return }
+            model.volume.setVolume(Float(percent) / 100)
+            if model.prefs.showVolumeHUD { model.show(.hud(.volume)) }
+        }
+        launcher.showEvent = { [weak notch, weak center] event in
+            center?.hide()
+            notch?.showEvent(event)
+        }
 
         // Volume changes made elsewhere: Control Center, a keyboard Isle isn't
         // intercepting, AirPods. Key presses Isle handles itself call show() too.
@@ -108,6 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menuBar.start()
         recorder.start()
         calendar.start()
+        mail.start()
         timers.start()
 
         prefs.onChange = { [weak self] in self?.applyPreferences() }
@@ -115,6 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         #if DEBUG
         debugCommands = DebugCommands(model: model, recorder: recorder)
+        debugCommands?.center = center
         // UI tests: the synthetic calendar, with the notch held open on it.
         if Self.arguments.contains("--ui-test") {
             model.tab = .calendar
@@ -153,6 +180,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         model?.nowPlaying.stop()
         model?.calendar.stop()
+        model?.launcher.mail.stop()
+        clipboard.stop()
         model?.timers.stop()
         recorder.stop()
     }
@@ -171,10 +200,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func applyPreferences() {
         statusItem.setVisible(prefs.showMenuBarIcon)
         notch?.setHiddenFromScreenCapture(prefs.hideFromScreenCapture)
+        centerLauncher?.setHiddenFromScreenCapture(prefs.hideFromScreenCapture)
         systemHUD?.update()
         model?.nowPlaying.preferencesChanged()
         model?.downloads.isEnabled = prefs.showDownloads
         model?.timers.preferencesChanged()
+        clipboard.isEnabled = prefs.anyLauncher && prefs.clipboardHistory
+        notch?.applyShortcuts(taken: centerLauncher?.applyShortcut())
     }
 
     /// Isle shows no menu bar, but text fields (the btd token) find Paste, Copy, Cut,

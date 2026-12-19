@@ -8,14 +8,18 @@
 #                      calendar-week | calendar-month | calendar-next | calendar-previous |
 #                      calendar-today | menus-long | menus-full | menus-real |
 #                      tab-timers | pomodoro | countdown | stopwatch | water |
-#                      tab-mirror | tab-teleprompter | teleprompter-play
+#                      tab-mirror | tab-teleprompter | teleprompter-play |
+#                      "launcher [root|clipboard|emoji|files|todos|calendar|mail] [query]" |
+#                      launcher-down | launcher-up | launcher-enter |
+#                      "center [root|clipboard|emoji|files|todos|calendar|mail] [query]" |
+#                      center-hide
 #
 # Launch it with --preview-calendar for a synthetic week in the calendar:
 #   open -a Isle --args --preview-calendar
 set -euo pipefail
-CMD="${1:?usage: islectl.sh COMMAND}"
+CMD="${*:?usage: islectl.sh COMMAND}"
 case "$CMD" in
-  *[!a-z-]*) echo "bad command: $CMD"; exit 1 ;;
+  *[!a-z0-9\ -]*) echo "bad command: $CMD"; exit 1 ;;
 esac
 osascript -l JavaScript -e "
 ObjC.import('Foundation');

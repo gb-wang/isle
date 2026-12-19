@@ -65,7 +65,7 @@ struct CalendarPane: View {
                 Text("Connect to btd")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Make a token in btd › Settings › Security & API with these permissions: Work items (read and write), Calendar (read), Brief (read) and Screen time (read). The recorder token can only upload screen time, so it can't be used here.")
+                    Text("Make a token in btd › Settings › Security & API with these permissions: Work items (read and write), Calendar (read), Brief (read), Screen time (read) and, for the launcher's Mail, Mail (read and write). The recorder token can only upload screen time, so it can't be used here.")
                     if let url = URL(string: server.trimmingCharacters(in: CharacterSet(charactersIn: "/ ")) + "/" + BtdCalendar.tokenPage),
                        ["http", "https"].contains(url.scheme ?? "") {
                         Link("Open btd Settings", destination: url)

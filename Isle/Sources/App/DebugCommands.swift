@@ -7,6 +7,8 @@ final class DebugCommands {
     private let model: NotchModel
     private let recorder: ScreenTimeRecorder
     private var observer: NSObjectProtocol?
+    /// The centered launcher, for "center [screen] [query…]".
+    var center: CenterLauncherController?
 
     init(model: NotchModel, recorder: ScreenTimeRecorder) {
         self.model = model
@@ -26,7 +28,27 @@ final class DebugCommands {
             Task { await recorder.connect(server: words[1], token: words[2]) }
             return
         }
+        // "launcher [screen] [query…]": the launcher on a screen, with something typed.
+        if words.first == "launcher" {
+            let screen = words.count > 1 ? LauncherScreen(rawValue: words[1]) : nil
+            model.showLauncher(screen ?? .root)
+            let rest = words.dropFirst(screen == nil ? 1 : 2).joined(separator: " ")
+            if !rest.isEmpty { model.launcher.query = rest }
+            return
+        }
+        // "center [screen] [query…]": the centered launcher, the same way.
+        if words.first == "center" {
+            let screen = words.count > 1 ? LauncherScreen(rawValue: words[1]) : nil
+            center?.show(screen ?? .root)
+            let rest = words.dropFirst(screen == nil ? 1 : 2).joined(separator: " ")
+            if !rest.isEmpty { model.launcher.query = rest }
+            return
+        }
         switch command {
+        case "center-hide": center?.hide()
+        case "launcher-down": model.launcher.move(.down)
+        case "launcher-up": model.launcher.move(.up)
+        case "launcher-enter": model.launcher.activate(command: false, option: false)
         case "disconnect": recorder.disconnect()
         case "open":
             model.isPinnedOpen = true

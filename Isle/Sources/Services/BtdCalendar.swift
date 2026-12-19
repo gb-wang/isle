@@ -259,8 +259,17 @@ final class BtdCalendar {
     }
 
     /// btd's web calendar, for "Open btd".
-    var webURL: URL? {
+    var webURL: URL? { webURL(hash: "calendar") }
+
+    /// A page of btd's web app, such as `mail/<thread>`.
+    func webURL(hash: String) -> URL? {
         guard let server = session?.server, !isPreview else { return nil }
-        return URL(string: server.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/#calendar")
+        return URL(string: server.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/#" + hash)
+    }
+
+    /// The same server and token, for btd's routes BtdKit doesn't cover (mail, search).
+    var http: BtdHTTP? {
+        guard let session, !isPreview, let token = IsleKeychain.token(for: session, item: .calendar) else { return nil }
+        return BtdHTTP(server: session.server, token: token)
     }
 }

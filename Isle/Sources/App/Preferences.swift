@@ -80,6 +80,23 @@ final class Preferences {
     Esc puts it away.
     """
 
+    // Launcher
+    /// The search in the notch: apps, files, clipboard, emoji, btd's todos, calendar and mail.
+    var showLauncher: Bool { didSet { save(showLauncher, "showLauncher") } }
+    var launcherShortcut: String { didSet { save(launcherShortcut, "launcherShortcut") } }
+    var clipboardShortcut: String { didSet { save(clipboardShortcut, "clipboardShortcut") } }
+    var emojiShortcut: String { didSet { save(emojiShortcut, "emojiShortcut") } }
+    /// The same search in the middle of the screen, bigger, with a preview; "off" for none.
+    var centerLauncherShortcut: String { didSet { save(centerLauncherShortcut, "centerLauncherShortcut") } }
+    /// The Clipboard History and Emoji shortcuts open the centered launcher, not the notch.
+    var screenShortcutsInCenter: Bool { didSet { save(screenShortcutsInCenter, "screenShortcutsInCenter") } }
+    /// Keep what's copied, for Clipboard History.
+    var clipboardHistory: Bool { didSet { save(clipboardHistory, "clipboardHistory") } }
+    /// The root search lists matching files too.
+    var launcherSearchesFiles: Bool { didSet { save(launcherSearchesFiles, "launcherSearchesFiles") } }
+    /// The btd project new todos go to, by id; nil for the first.
+    var launcherTodoProject: String? { didSet { save(launcherTodoProject ?? "", "launcherTodoProject") } }
+
     var pomodoroLengths: PomodoroLengths {
         PomodoroLengths(
             focus: TimeInterval(pomodoroFocusMinutes * 60),
@@ -132,8 +149,22 @@ final class Preferences {
         teleprompterSpeed = d.object(forKey: "teleprompterSpeed") as? Int ?? 30
         teleprompterFontSize = d.object(forKey: "teleprompterFontSize") as? Int ?? 22
         teleprompterFlip = d.object(forKey: "teleprompterFlip") as? Bool ?? false
+        showLauncher = d.object(forKey: "showLauncher") as? Bool ?? true
+        launcherShortcut = d.string(forKey: "launcherShortcut") ?? LauncherShortcut.optionSpace.rawValue
+        clipboardShortcut = d.string(forKey: "clipboardShortcut") ?? LauncherShortcut.optionCommandV.rawValue
+        emojiShortcut = d.string(forKey: "emojiShortcut") ?? LauncherShortcut.off.rawValue
+        centerLauncherShortcut = d.string(forKey: "centerLauncherShortcut") ?? LauncherShortcut.commandSpace.rawValue
+        screenShortcutsInCenter = d.object(forKey: "screenShortcutsInCenter") as? Bool ?? false
+        clipboardHistory = d.object(forKey: "clipboardHistory") as? Bool ?? true
+        launcherSearchesFiles = d.object(forKey: "launcherSearchesFiles") as? Bool ?? true
+        launcherTodoProject = d.string(forKey: "launcherTodoProject").flatMap { $0.isEmpty ? nil : $0 }
         hasCompletedSetup = d.bool(forKey: "hasCompletedSetup")
     }
+
+    /// Whether the centered launcher has a shortcut.
+    var showsCenterLauncher: Bool { LauncherShortcut(rawValue: centerLauncherShortcut)?.combo != nil }
+    /// Either launcher is on, so the clipboard history is worth keeping.
+    var anyLauncher: Bool { showLauncher || showsCenterLauncher }
 
     private func save(_ value: Any, _ key: String) {
         UserDefaults.standard.set(value, forKey: key)

@@ -10,6 +10,7 @@ A Dynamic Island for the MacBook notch. Native Swift and SwiftUI, macOS 26 or la
 - **Timers**: the open notch's Timers tab has a Pomodoro (focus, short and long breaks, with the day's count), a countdown with presets and a minute more or less, a stopwatch with laps, and a water tracker with a daily goal and reminders. A running timer shows its ring and time on the closed notch in place of now playing, and a timer ending or a reminder to drink says so there, with a sound. Timers keep going across sleep and relaunch.
 - **Mirror**: check your camera before a call, right in the notch, as a mirror shows you or as others see you. A ring light turns the notch around the picture white, with brightness and warmth. The camera runs only while the mirror shows; it stays open when the pointer leaves, and Esc or a click elsewhere puts it away.
 - **Teleprompter**: your script scrolls up right under the camera, so your eyes stay near the lens. Play, pause, drag to move it, change the speed and size, and mirror it for teleprompter glass. It stays open while it plays; Esc puts it away. Write the script in Settings › Mirror & Teleprompter.
+- **Search & clipboard**: press ⌥Space (or the magnifying glass in the open notch) and the notch opens to a search field. It finds apps (the ones you open most rank higher), files by name, and btd's work items, events and mail. Type a command and press Return to open its screen: **Clipboard History** (⌥⌘V: text, images and files you copied, with a preview; Return pastes into the app in front, ⌘Return copies, ⌥Return pins), **Emoji** (search by name or keyword, with skin tones and the ones you use most first), **Files**, and btd's **Todos** (Return marks done, type to add one), **Calendar** (the next week; Return shows the event in the full calendar, ⌘Return joins its meeting) and **Mail** (btd's copy of your Gmail inbox; ⌘Return archives it, ⌥Return marks it read). Esc clears the field, then goes back, then closes. **⌘Space** opens the same search in the middle of the screen, laid out like tinycast: one quiet glass panel of dense rows (suggested apps, commands, then every app), a calculator that works out sums, units (`560 km to mi`, `30c`), pixels (`16px`) and times between zones (`6 pm to pst`) as you type, "Set Volume to 25%" from a number, and "Use … with" for files, the dictionary and the web. A floating bar shows the selected row's main action (Copy Answer, Paste to Notes) and ⌘K lists the rest. Clipboard History and Files sit beside a preview with an Information table, and the clipboard filters by type (text, links, colors, images, files). Turn off Spotlight's ⌘Space in System Settings › Keyboard › Keyboard Shortcuts › Spotlight first. Shortcuts and the clipboard are in Settings › Search & Clipboard. Inspired by [tinycast](https://github.com/abue-ammar/tinycast); Isle's code is its own.
 - **Screen time for btd**: Isle records the front app, window and site for [btd](https://github.com/gb-wang/btd) and uploads it, in place of btd Recorder. See below.
 - **Settings**: launch at login, an optional menu bar icon (off by default; the gear in the open notch or a right-click on it opens Settings), open on hover, haptics, hiding from screen recordings, and an on/off switch for each surface.
 
@@ -27,7 +28,7 @@ The app is signed with your Apple Development certificate if there is one, other
 
 ## Permissions
 
-- **Accessibility**: lets Isle intercept the volume and brightness keys, so the macOS indicator stays hidden, and read where the front app's menus end, so now playing keeps clear of them. Without it, volume changes still show in the notch alongside the macOS indicator, but brightness changes don't, and now playing keeps its full width.
+- **Accessibility**: lets Isle paste what you pick from the clipboard history or the emoji into the app in front (without it, picking only copies), and intercept the volume and brightness keys, so the macOS indicator stays hidden, and read where the front app's menus end, so now playing keeps clear of them. Without it, volume changes still show in the notch alongside the macOS indicator, but brightness changes don't, and now playing keeps its full width.
 - **Bluetooth**: macOS asks on first launch. It's needed to see devices connect.
 - **Automation (Music)**: macOS asks the first time you open the player on a Music song. Favorites go through Music's scripting dictionary, because Music disables MediaRemote's like command.
 - **Automation (browsers)**: when btd records websites, macOS asks once per browser to let Isle read the front tab's address.
@@ -58,6 +59,11 @@ Connect in Settings › Screen Time: **Replace btd Recorder** copies btd Recorde
 | Timers: wall-clock rules (`TimerRules.swift`, unit-tested) and one task that sleeps until the next clock ends or water reminder is due | `Timers/`, `Views/TimersView.swift` |
 | Mirror: an `AVCaptureSession` on its own queue, shown with its preview layer, running only while the tab shows | `Services/CameraMirror.swift`, `Views/MirrorView.swift` |
 | Teleprompter: an offset that grows at the chosen speed, drawn per frame only while it plays | `Services/Teleprompter.swift`, `Views/TeleprompterView.swift` |
+| Launcher: a tab of the notch, or a centered Liquid Glass panel (⌘Space), sharing one `LauncherModel`; both take the keyboard while staying non-activating, so the app in front stays in front; global shortcuts through Carbon's `RegisterEventHotKey`; ranking by `FuzzyMatch` (unit-tested) | `Launcher/`, `Views/LauncherView.swift`, `Views/CenterLauncherView.swift`, `Notch/GlobalHotKey.swift` |
+| Clipboard history: `NSPasteboard`'s change count twice a second, kept in `~/Library/Application Support/com.gbwang.isle/clipboard`; paste is ⌘V posted to the front app | `Launcher/ClipboardHistory.swift` |
+| Emoji: Unicode's `emoji-test.txt` and CLDR's English keywords, made into `Isle/Resources/emoji.txt` by `scripts/make-emoji.py` | `Launcher/EmojiIndex.swift` |
+| Apps and files: the app folders, walked; Spotlight (`NSMetadataQuery`) for file names | `Launcher/AppIndex.swift`, `Launcher/FileSearch.swift` |
+| btd mail and search: btd's REST API (`mail/inbox`, `mail/archive`, `mail/read`, `search`) with the calendar's token | `Services/BtdMail.swift` |
 | Screen time: btd's recorder code and BtdKit, with Isle's own connection, recordings and device id | `Services/ScreenTimeRecorder.swift`, `Vendor/btd` |
 
 macOS 15.4 and later only let Apple-signed processes read MediaRemote, which is why now-playing goes through the adapter: `/usr/bin/perl` is allowed, and it loads the bundled `MediaRemoteAdapter.framework` and streams JSON. If a macOS update breaks that, the Media settings pane shows "Unavailable". `Vendor/mediaremote-adapter/UPSTREAM_COMMIT` records the vendored version; to update, copy the upstream `bin`, `include`, `src` and `CMakeLists.txt` over and rebuild.
@@ -73,6 +79,8 @@ scripts/islectl.sh menus-long  # pretend the menus end near the notch; menus-ful
                                # tab-batteries, tab-downloads, download, download-done, download-off, download-probe
 scripts/islectl.sh pomodoro    # a Pomodoro 5 s from done; also countdown, stopwatch, water, tab-timers
 scripts/islectl.sh tab-mirror  # also tab-teleprompter, teleprompter-play
+scripts/islectl.sh launcher emoji heart  # the launcher on a screen, typed; launcher-down, launcher-up, launcher-enter
+scripts/islectl.sh center files budget   # the same in the centered launcher; center-hide
 log stream --level debug --predicate 'subsystem == "com.gbwang.isle"'
 ```
 
@@ -81,3 +89,7 @@ Quit one copy before running the other, or both draw a notch.
 ## Credits
 
 mediaremote-adapter by Jonas van den Berg and contributors, BSD 3-Clause License (`Vendor/mediaremote-adapter/LICENSE`).
+
+The emoji list is made from Unicode's emoji data and CLDR's annotations, under the Unicode License (unicode.org/license).
+
+The launcher follows how [tinycast](https://github.com/abue-ammar/tinycast) (abue-ammar) behaves. tinycast is AGPL-3.0, so none of its code is copied.
