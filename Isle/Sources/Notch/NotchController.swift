@@ -137,7 +137,7 @@ final class NotchController {
     func applyShortcuts(taken: HotKeyCombo?) {
         let prefs = model.prefs
         let on = prefs.showLauncher
-        let screensOn = prefs.screenShortcutsInCenter ? prefs.showsCenterLauncher : on
+        let screensOn = prefs.anyLauncher
         func combo(_ raw: String) -> HotKeyCombo? {
             guard !prefs.isRecordingShortcut, let combo = HotKeyCombo(setting: raw) else { return nil }
             return combo == taken ? nil : combo
@@ -161,7 +161,7 @@ final class NotchController {
 
     /// A shortcut: opens the launcher on its screen, or closes it if that's what shows.
     func toggleLauncher(_ screen: LauncherScreen) {
-        if screen != .root, model.prefs.screenShortcutsInCenter, let openCentered {
+        if screen != .root, model.prefs.screensOpenInCenter, let openCentered {
             closeLauncher()
             openCentered(screen)
             return

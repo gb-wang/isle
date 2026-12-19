@@ -156,7 +156,7 @@ final class Preferences {
         clipboardShortcut = d.string(forKey: "clipboardShortcut") ?? LauncherShortcut.optionCommandV.rawValue
         emojiShortcut = d.string(forKey: "emojiShortcut") ?? LauncherShortcut.off.rawValue
         centerLauncherShortcut = d.string(forKey: "centerLauncherShortcut") ?? LauncherShortcut.commandSpace.rawValue
-        screenShortcutsInCenter = d.object(forKey: "screenShortcutsInCenter") as? Bool ?? false
+        screenShortcutsInCenter = d.object(forKey: "screenShortcutsInCenter") as? Bool ?? true
         clipboardHistory = d.object(forKey: "clipboardHistory") as? Bool ?? true
         launcherSearchesFiles = d.object(forKey: "launcherSearchesFiles") as? Bool ?? true
         launcherTodoProject = d.string(forKey: "launcherTodoProject").flatMap { $0.isEmpty ? nil : $0 }
@@ -165,6 +165,9 @@ final class Preferences {
 
     /// Whether the centered launcher has a shortcut.
     var showsCenterLauncher: Bool { HotKeyCombo(setting: centerLauncherShortcut) != nil }
+    /// Where the Clipboard History and Emoji shortcuts open: the center, as Settings asks, or
+    /// whichever launcher is on when only one is.
+    var screensOpenInCenter: Bool { showsCenterLauncher && (screenShortcutsInCenter || !showLauncher) }
     /// Either launcher is on, so the clipboard history is worth keeping.
     var anyLauncher: Bool { showLauncher || showsCenterLauncher }
 

@@ -17,7 +17,7 @@ struct LauncherPane: View {
                 Text("In the notch").tag(false)
                 Text("In the center").tag(true)
             }
-            .disabled(!prefs.showsCenterLauncher)
+            .disabled(!prefs.showsCenterLauncher || !prefs.showLauncher)
             if prefs.centerLauncherShortcut == LauncherShortcut.commandSpace.rawValue, spotlightTakesKey {
                 LabeledContent {
                     Button("Open Keyboard Settings…") { SystemShortcuts.openKeyboardSettings() }
@@ -52,7 +52,7 @@ struct LauncherPane: View {
             Toggle("Keep clipboard history", isOn: $prefs.clipboardHistory)
             ShortcutPicker(selection: $prefs.clipboardShortcut, presets: LauncherShortcut.forClipboard,
                            others: [prefs.centerLauncherShortcut, prefs.launcherShortcut, prefs.emojiShortcut], prefs: prefs)
-            .disabled(!prefs.clipboardHistory || !(prefs.screenShortcutsInCenter ? prefs.showsCenterLauncher : prefs.showLauncher))
+            .disabled(!prefs.clipboardHistory || !prefs.anyLauncher)
             LabeledContent("Kept", value: "\(launcher.clipboard.entries.count) of \(ClipboardHistory.limit)")
             HStack {
                 Spacer()
@@ -80,7 +80,7 @@ struct LauncherPane: View {
         Section {
             ShortcutPicker(selection: $prefs.emojiShortcut, presets: LauncherShortcut.forEmoji,
                            others: [prefs.centerLauncherShortcut, prefs.launcherShortcut, prefs.clipboardShortcut], prefs: prefs)
-            .disabled(!(prefs.screenShortcutsInCenter ? prefs.showsCenterLauncher : prefs.showLauncher))
+            .disabled(!prefs.anyLauncher)
         } header: {
             Text("Emoji")
         } footer: {
