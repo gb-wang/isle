@@ -205,6 +205,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model?.nowPlaying.preferencesChanged()
         model?.downloads.isEnabled = prefs.showDownloads
         model?.timers.preferencesChanged()
+        clipboard.limit = prefs.clipboardLimit
         clipboard.isEnabled = prefs.anyLauncher && prefs.clipboardHistory
         notch?.applyShortcuts(taken: centerLauncher?.applyShortcut())
     }

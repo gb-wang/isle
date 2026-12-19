@@ -7,6 +7,8 @@ struct LauncherPane: View {
     let launcher: LauncherModel
     let systemHUD: SystemHUD
     @State private var confirmClear = false
+    /// A smaller history size that would delete entries, waiting for a yes.
+    @State private var pendingLimit: Int?
     @State private var spotlightTakesKey = SystemShortcuts.spotlightTakesCommandSpace
 
     var body: some View {
@@ -53,7 +55,22 @@ struct LauncherPane: View {
             ShortcutPicker(selection: $prefs.clipboardShortcut, presets: LauncherShortcut.forClipboard,
                            others: [prefs.centerLauncherShortcut, prefs.launcherShortcut, prefs.emojiShortcut], prefs: prefs)
             .disabled(!prefs.clipboardHistory || !prefs.anyLauncher)
-            LabeledContent("Kept", value: "\(launcher.clipboard.entries.count) of \(ClipboardHistory.limit)")
+            Picker("Keep", selection: Binding(
+                get: { prefs.clipboardLimit },
+                set: { limit in
+                    if launcher.clipboard.removedByLimit(limit) > 0 {
+                        pendingLimit = limit
+                    } else {
+                        prefs.clipboardLimit = limit
+                    }
+                }
+            )) {
+                ForEach(Set(ClipboardHistory.limits + [prefs.clipboardLimit]).sorted(), id: \.self) {
+                    Text("Last \($0)").tag($0)
+                }
+            }
+            .disabled(!prefs.clipboardHistory)
+            LabeledContent("Kept", value: "\(launcher.clipboard.entries.count) of \(prefs.clipboardLimit)")
             HStack {
                 Spacer()
                 Button("Clear History…", role: .destructive) { confirmClear = true }
@@ -69,12 +86,24 @@ struct LauncherPane: View {
         } header: {
             Text("Clipboard History")
         } footer: {
-            Text("Pick a suggested shortcut or choose Record Shortcut… and press your own, such as ⌃⌥C. Keeps the last \(ClipboardHistory.limit) things you copy (text, images and files) on this Mac only, in Application Support. Passwords that password managers mark as concealed, and anything copied in Keychain Access or Passwords, are never kept. Pinned entries stay until you unpin them.")
+            Text("Pick a suggested shortcut or choose Record Shortcut… and press your own, such as ⌃⌥C. Keeps the last \(prefs.clipboardLimit) things you copy (text, images and files) on this Mac only, in Application Support. Passwords that password managers mark as concealed, and anything copied in Keychain Access or Passwords, are never kept. Pinned entries stay until you unpin them.")
         }
         .confirmationDialog("Clear the clipboard history?", isPresented: $confirmClear) {
             Button("Clear History", role: .destructive) { launcher.clipboard.clear() }
         } message: {
             Text("Everything but pinned entries is deleted. This can't be undone.")
+        }
+        .confirmationDialog(
+            "Keep only the last \(pendingLimit ?? 0)?",
+            isPresented: Binding(get: { pendingLimit != nil }, set: { if !$0 { pendingLimit = nil } })
+        ) {
+            Button("Delete Older Entries", role: .destructive) {
+                if let pendingLimit { prefs.clipboardLimit = pendingLimit }
+                pendingLimit = nil
+            }
+        } message: {
+            let count = pendingLimit.map(launcher.clipboard.removedByLimit) ?? 0
+            Text("The \(count) oldest unpinned \(count == 1 ? "entry is" : "entries are") deleted. This can't be undone.")
         }
 
         Section {

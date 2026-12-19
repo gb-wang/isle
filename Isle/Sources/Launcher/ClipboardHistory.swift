@@ -133,7 +133,25 @@ final class ClipboardHistory {
     @ObservationIgnored private var thumbnails: [UUID: NSImage] = [:]
     @ObservationIgnored private let log = Logger(subsystem: "com.gbwang.isle", category: "clipboard")
 
-    static let limit = 200
+    /// How many to keep, pinned ones aside from being removed. Lowering it removes the
+    /// oldest unpinned entries at once.
+    var limit = ClipboardHistory.defaultLimit {
+        didSet {
+            guard limit < oldValue else { return }
+            let count = entries.count
+            trim()
+            if entries.count != count { save() }
+        }
+    }
+
+    static let defaultLimit = 200
+    /// The sizes Settings offers.
+    static let limits = [25, 50, 100, 200, 500, 1000]
+
+    /// How many entries keeping only `limit` would delete: the oldest unpinned past it.
+    func removedByLimit(_ limit: Int) -> Int {
+        min(max(0, entries.count - limit), entries.count(where: { !$0.pinned }))
+    }
     /// Larger images are skipped: a screenshot is fine, a camera RAW isn't.
     static let maxImageBytes = 12_000_000
 
@@ -226,7 +244,7 @@ final class ClipboardHistory {
     }
 
     private func trim() {
-        while entries.count > Self.limit, let last = entries.lastIndex(where: { !$0.pinned }) {
+        while entries.count > limit, let last = entries.lastIndex(where: { !$0.pinned }) {
             removeFiles(of: entries[last])
             entries.remove(at: last)
         }

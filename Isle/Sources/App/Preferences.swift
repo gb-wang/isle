@@ -94,6 +94,8 @@ final class Preferences {
     @ObservationIgnored var isRecordingShortcut = false { didSet { onChange?() } }
     /// Keep what's copied, for Clipboard History.
     var clipboardHistory: Bool { didSet { save(clipboardHistory, "clipboardHistory") } }
+    /// How many copies Clipboard History keeps.
+    var clipboardLimit: Int { didSet { save(clipboardLimit, "clipboardLimit") } }
     /// The root search lists matching files too.
     var launcherSearchesFiles: Bool { didSet { save(launcherSearchesFiles, "launcherSearchesFiles") } }
     /// The btd project new todos go to, by id; nil for the first.
@@ -158,6 +160,7 @@ final class Preferences {
         centerLauncherShortcut = d.string(forKey: "centerLauncherShortcut") ?? LauncherShortcut.commandSpace.rawValue
         screenShortcutsInCenter = d.object(forKey: "screenShortcutsInCenter") as? Bool ?? true
         clipboardHistory = d.object(forKey: "clipboardHistory") as? Bool ?? true
+        clipboardLimit = d.object(forKey: "clipboardLimit") as? Int ?? ClipboardHistory.defaultLimit
         launcherSearchesFiles = d.object(forKey: "launcherSearchesFiles") as? Bool ?? true
         launcherTodoProject = d.string(forKey: "launcherTodoProject").flatMap { $0.isEmpty ? nil : $0 }
         hasCompletedSetup = d.bool(forKey: "hasCompletedSetup")
