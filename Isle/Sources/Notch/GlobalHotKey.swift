@@ -1,36 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// A key combination for a global hot key, stored as its key code and Carbon modifiers.
-struct HotKeyCombo: Codable, Hashable, Sendable {
-    var keyCode: UInt32
-    var modifiers: UInt32
-
-    static let commandSpace = HotKeyCombo(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey))
-    static let optionSpace = HotKeyCombo(keyCode: UInt32(kVK_Space), modifiers: UInt32(optionKey))
-    static let controlSpace = HotKeyCombo(keyCode: UInt32(kVK_Space), modifiers: UInt32(controlKey))
-    static let commandShiftSpace = HotKeyCombo(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey | shiftKey))
-    static let commandShiftV = HotKeyCombo(keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(cmdKey | shiftKey))
-    static let optionCommandV = HotKeyCombo(keyCode: UInt32(kVK_ANSI_V), modifiers: UInt32(cmdKey | optionKey))
-    static let controlCommandSpace = HotKeyCombo(keyCode: UInt32(kVK_Space), modifiers: UInt32(cmdKey | controlKey))
-    static let optionCommandE = HotKeyCombo(keyCode: UInt32(kVK_ANSI_E), modifiers: UInt32(cmdKey | optionKey))
-
-    var title: String {
-        var text = ""
-        if modifiers & UInt32(controlKey) != 0 { text += "⌃" }
-        if modifiers & UInt32(optionKey) != 0 { text += "⌥" }
-        if modifiers & UInt32(shiftKey) != 0 { text += "⇧" }
-        if modifiers & UInt32(cmdKey) != 0 { text += "⌘" }
-        switch Int(keyCode) {
-        case kVK_Space: text += "Space"
-        case kVK_ANSI_V: text += "V"
-        case kVK_ANSI_E: text += "E"
-        default: text += "#\(keyCode)"
-        }
-        return text
-    }
-}
-
 /// One system-wide hot key (Carbon's, so it needs no Accessibility access). Isle registers
 /// a few, numbered from 10 to stay clear of Esc.
 @MainActor
@@ -65,34 +35,6 @@ final class GlobalHotKey {
         let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, id, GetApplicationEventTarget(), 0, &hotKey)
         return status == noErr
     }
-}
-
-/// The shortcuts Settings offers for the launcher and its screens.
-enum LauncherShortcut: String, CaseIterable, Identifiable {
-    case off, commandSpace, optionSpace, controlSpace, commandShiftSpace, controlCommandSpace, commandShiftV, optionCommandV, optionCommandE
-
-    var id: Self { self }
-
-    var combo: HotKeyCombo? {
-        switch self {
-        case .off: nil
-        case .commandSpace: .commandSpace
-        case .optionSpace: .optionSpace
-        case .controlSpace: .controlSpace
-        case .commandShiftSpace: .commandShiftSpace
-        case .controlCommandSpace: .controlCommandSpace
-        case .commandShiftV: .commandShiftV
-        case .optionCommandV: .optionCommandV
-        case .optionCommandE: .optionCommandE
-        }
-    }
-
-    var title: String { combo?.title ?? "None" }
-
-    static let forLauncher: [Self] = [.optionSpace, .controlSpace, .commandShiftSpace, .off]
-    static let forCenter: [Self] = [.commandSpace, .optionSpace, .controlSpace, .commandShiftSpace, .off]
-    static let forClipboard: [Self] = [.optionCommandV, .commandShiftV, .off]
-    static let forEmoji: [Self] = [.controlCommandSpace, .optionCommandE, .off]
 }
 
 /// macOS's own shortcuts that Isle's can collide with, read from the system's settings.

@@ -11,9 +11,8 @@ struct LauncherPane: View {
 
     var body: some View {
         Section {
-            Picker("Shortcut", selection: $prefs.centerLauncherShortcut) {
-                ForEach(LauncherShortcut.forCenter) { Text($0.title).tag($0.rawValue) }
-            }
+            ShortcutPicker(selection: $prefs.centerLauncherShortcut, presets: LauncherShortcut.forCenter,
+                           others: [prefs.launcherShortcut, prefs.clipboardShortcut, prefs.emojiShortcut], prefs: prefs)
             Picker("Clipboard and Emoji shortcuts open", selection: $prefs.screenShortcutsInCenter) {
                 Text("In the notch").tag(false)
                 Text("In the center").tag(true)
@@ -38,9 +37,8 @@ struct LauncherPane: View {
 
         Section {
             Toggle("Search in the notch", isOn: $prefs.showLauncher)
-            Picker("Shortcut", selection: $prefs.launcherShortcut) {
-                ForEach(LauncherShortcut.forLauncher) { Text($0.title).tag($0.rawValue) }
-            }
+            ShortcutPicker(selection: $prefs.launcherShortcut, presets: LauncherShortcut.forLauncher,
+                           others: [prefs.centerLauncherShortcut, prefs.clipboardShortcut, prefs.emojiShortcut], prefs: prefs)
             .disabled(!prefs.showLauncher)
             Toggle("List matching files in the search", isOn: $prefs.launcherSearchesFiles)
                 .disabled(!prefs.showLauncher)
@@ -52,9 +50,8 @@ struct LauncherPane: View {
 
         Section {
             Toggle("Keep clipboard history", isOn: $prefs.clipboardHistory)
-            Picker("Shortcut", selection: $prefs.clipboardShortcut) {
-                ForEach(LauncherShortcut.forClipboard) { Text($0.title).tag($0.rawValue) }
-            }
+            ShortcutPicker(selection: $prefs.clipboardShortcut, presets: LauncherShortcut.forClipboard,
+                           others: [prefs.centerLauncherShortcut, prefs.launcherShortcut, prefs.emojiShortcut], prefs: prefs)
             .disabled(!prefs.clipboardHistory || !(prefs.screenShortcutsInCenter ? prefs.showsCenterLauncher : prefs.showLauncher))
             LabeledContent("Kept", value: "\(launcher.clipboard.entries.count) of \(ClipboardHistory.limit)")
             HStack {
@@ -72,7 +69,7 @@ struct LauncherPane: View {
         } header: {
             Text("Clipboard History")
         } footer: {
-            Text("Keeps the last \(ClipboardHistory.limit) things you copy (text, images and files) on this Mac only, in Application Support. Passwords that password managers mark as concealed, and anything copied in Keychain Access or Passwords, are never kept. Pinned entries stay until you unpin them.")
+            Text("Pick a suggested shortcut or choose Record Shortcut… and press your own, such as ⌃⌥C. Keeps the last \(ClipboardHistory.limit) things you copy (text, images and files) on this Mac only, in Application Support. Passwords that password managers mark as concealed, and anything copied in Keychain Access or Passwords, are never kept. Pinned entries stay until you unpin them.")
         }
         .confirmationDialog("Clear the clipboard history?", isPresented: $confirmClear) {
             Button("Clear History", role: .destructive) { launcher.clipboard.clear() }
@@ -81,9 +78,8 @@ struct LauncherPane: View {
         }
 
         Section {
-            Picker("Shortcut", selection: $prefs.emojiShortcut) {
-                ForEach(LauncherShortcut.forEmoji) { Text($0.title).tag($0.rawValue) }
-            }
+            ShortcutPicker(selection: $prefs.emojiShortcut, presets: LauncherShortcut.forEmoji,
+                           others: [prefs.centerLauncherShortcut, prefs.launcherShortcut, prefs.clipboardShortcut], prefs: prefs)
             .disabled(!(prefs.screenShortcutsInCenter ? prefs.showsCenterLauncher : prefs.showLauncher))
         } header: {
             Text("Emoji")

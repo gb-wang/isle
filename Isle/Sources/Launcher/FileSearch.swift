@@ -9,7 +9,9 @@ struct FoundFile: Identifiable, Hashable {
 }
 
 /// Spotlight's index, by file name, newest first. One query at a time: typing again stops
-/// the last one. Apps are left out, since the launcher lists them on their own.
+/// the last one. Apps are left out, since the launcher lists them on their own. Pinyin
+/// finds Chinese names too: "bili" also asks Spotlight for names with 哔, 比, 笔… and keeps
+/// those whose pinyin matches.
 @Observable
 final class FileSearch {
     private(set) var results: [FoundFile] = []
@@ -20,8 +22,16 @@ final class FileSearch {
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     @ObservationIgnored private var debounce: Task<Void, Never>?
     @ObservationIgnored private var icons: [String: NSImage] = [:]
+    /// The words of the running query, and whether its Chinese hits need their pinyin checked.
+    @ObservationIgnored private var words: [String] = []
+    @ObservationIgnored private var byPinyin = false
 
     static let limit = 40
+
+    init() {
+        // Reading GB 2312 takes a moment; do it before the first search needs it.
+        Task.detached(priority: .utility) { _ = Pinyin.characters.count }
+    }
 
     func search(_ text: String) {
         let text = text.trimmingCharacters(in: .whitespaces)
@@ -46,8 +56,17 @@ final class FileSearch {
         // Every word must appear in the name, ignoring case and accents.
         let words = text.split(separator: " ").map(String.init)
         let parts = words.map { NSPredicate(format: "%K LIKE[cd] %@", NSMetadataItemFSNameKey, "*\($0)*") }
+        // Spotlight refuses an AND or OR of one.
+        var name: NSPredicate = parts.count == 1 ? parts[0] : NSCompoundPredicate(andPredicateWithSubpredicates: parts)
+        let han = Pinyin.candidates(for: text)
+        if !han.isEmpty {
+            let chinese = han.map { NSPredicate(format: "%K LIKE %@", NSMetadataItemFSNameKey, "*\($0)*") }
+            name = NSCompoundPredicate(orPredicateWithSubpredicates: [name] + chinese)
+        }
+        self.words = words.map(FuzzyMatch.fold)
+        byPinyin = !han.isEmpty
         let notApp = NSPredicate(format: "NOT (%K == 'com.apple.application-bundle')", NSMetadataItemContentTypeKey)
-        query.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: parts + [notApp])
+        query.predicate = NSCompoundPredicate(andPredicateWithSubpredicates: [name, notApp])
         query.searchScopes = [NSMetadataQueryUserHomeScope, NSMetadataQueryLocalComputerScope]
         query.sortDescriptors = [NSSortDescriptor(key: NSMetadataItemFSContentChangeDateKey, ascending: false)]
         query.notificationBatchingInterval = 0.15
@@ -66,7 +85,8 @@ final class FileSearch {
         guard let query = metadata else { return }
         query.disableUpdates()
         var found: [FoundFile] = []
-        let count = min(query.resultCount, Self.limit * 3)
+        // Pinyin brings in every name with one of its characters; most are dropped below.
+        let count = min(query.resultCount, byPinyin ? 2000 : Self.limit * 3)
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         for index in 0..<count {
             guard let item = query.result(at: index) as? NSMetadataItem,
@@ -75,9 +95,11 @@ final class FileSearch {
             if path.contains("/Library/") && path.hasPrefix(home + "/Library") { continue }
             if path.contains(".app/") || path.contains("/node_modules/") || path.contains("/.git/") { continue }
             let url = URL(filePath: path)
+            let name = item.value(forAttribute: NSMetadataItemFSNameKey) as? String ?? url.lastPathComponent
+            if byPinyin, !matches(name) { continue }
             found.append(FoundFile(
                 url: url,
-                name: item.value(forAttribute: NSMetadataItemFSNameKey) as? String ?? url.lastPathComponent,
+                name: name,
                 modified: item.value(forAttribute: NSMetadataItemFSContentChangeDateKey) as? Date
             ))
             if found.count == Self.limit { break }
@@ -85,6 +107,14 @@ final class FileSearch {
         results = found
         if finished { isSearching = false }
         query.enableUpdates()
+    }
+
+    /// The query's words are in the name, or its pinyin matches the name's.
+    private func matches(_ name: String) -> Bool {
+        let folded = FuzzyMatch.fold(name)
+        if words.allSatisfy(folded.contains) { return true }
+        let readings = Pinyin.names(for: (name as NSString).deletingPathExtension)
+        return !readings.isEmpty && FuzzyMatch.best(query, in: readings) != nil
     }
 
     func stop() {

@@ -111,7 +111,7 @@ struct OpenNotchView: View {
 
 extension OpenNotchView {
     fileprivate var launcherHelp: String {
-        let shortcut = LauncherShortcut(rawValue: model.prefs.launcherShortcut)?.combo
+        let shortcut = HotKeyCombo(setting: model.prefs.launcherShortcut)
         return shortcut.map { "Search (\($0.title))" } ?? "Search"
     }
 }

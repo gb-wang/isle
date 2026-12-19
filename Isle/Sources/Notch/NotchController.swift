@@ -139,7 +139,7 @@ final class NotchController {
         let on = prefs.showLauncher
         let screensOn = prefs.screenShortcutsInCenter ? prefs.showsCenterLauncher : on
         func combo(_ raw: String) -> HotKeyCombo? {
-            let combo = LauncherShortcut(rawValue: raw)?.combo
+            guard !prefs.isRecordingShortcut, let combo = HotKeyCombo(setting: raw) else { return nil }
             return combo == taken ? nil : combo
         }
         let wanted: [(GlobalHotKey?, String, HotKeyCombo?)] = [

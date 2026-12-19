@@ -62,7 +62,11 @@ final class CenterLauncherController {
     /// launcher doesn't register the same keys.
     @discardableResult
     func applyShortcut() -> HotKeyCombo? {
-        let combo = LauncherShortcut(rawValue: prefs.centerLauncherShortcut)?.combo
+        let combo = HotKeyCombo(setting: prefs.centerLauncherShortcut)
+        if prefs.isRecordingShortcut {
+            hotKey?.set(nil)
+            return combo
+        }
         guard let combo else {
             hotKey?.set(nil)
             hide()

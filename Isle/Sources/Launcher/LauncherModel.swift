@@ -390,7 +390,7 @@ final class LauncherModel {
 
         var scored: [(LauncherRow, Double)] = []
         for app in apps.apps {
-            guard let score = FuzzyMatch.best(text, in: [app.name, app.url.deletingPathExtension().lastPathComponent]) else { continue }
+            guard let score = FuzzyMatch.best(text, in: [app.name, app.url.deletingPathExtension().lastPathComponent] + app.aliases) else { continue }
             scored.append((appRow(app), score + log2(Double(apps.launchCount(app)) + 1) * 1.5))
         }
         for screen in commandScreens {

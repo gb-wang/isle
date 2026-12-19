@@ -6,6 +6,9 @@ struct LaunchableApp: Identifiable, Hashable, Sendable {
     var url: URL
     var name: String
     var bundleID: String?
+    /// More to match it by: its pinyin when its name is Chinese, and the bundle's own name
+    /// when the one shown is translated ("bilibili" for 哔哩哔哩).
+    var aliases: [String] = []
     var id: String { url.path }
 }
 
@@ -66,7 +69,14 @@ final class AppIndex {
                     let key = id ?? item.path
                     guard seen.insert(key).inserted else { continue }
                     let name = fm.displayName(atPath: item.path).replacingOccurrences(of: ".app", with: "")
-                    result.append(LaunchableApp(url: item, name: name, bundleID: id))
+                    var aliases = Pinyin.names(for: name)
+                    for key in ["CFBundleDisplayName", "CFBundleName"] {
+                        if let other = bundle?.infoDictionary?[key] as? String, !other.isEmpty, other != name, !aliases.contains(other) {
+                            aliases.append(other)
+                            aliases += Pinyin.names(for: other).filter { !aliases.contains($0) }
+                        }
+                    }
+                    result.append(LaunchableApp(url: item, name: name, bundleID: id, aliases: aliases))
                 } else if depth > 0, (try? item.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
                     visit(item, depth: depth - 1)
                 }

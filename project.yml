@@ -87,8 +87,10 @@ targets:
       - path: Isle/Sources/Calendar/CalendarAccess.swift
       - path: Isle/Sources/Timers/TimerRules.swift
       - path: Isle/Sources/Launcher/FuzzyMatch.swift
+      - path: Isle/Sources/Launcher/Pinyin.swift
       - path: Isle/Sources/Launcher/Calculator.swift
       - path: Isle/Sources/Launcher/EmojiIndex.swift
+      - path: Isle/Sources/Notch/HotKeyCombo.swift
     dependencies:
       - package: BtdKit
     settings:

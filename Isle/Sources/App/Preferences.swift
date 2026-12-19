@@ -90,6 +90,8 @@ final class Preferences {
     var centerLauncherShortcut: String { didSet { save(centerLauncherShortcut, "centerLauncherShortcut") } }
     /// The Clipboard History and Emoji shortcuts open the centered launcher, not the notch.
     var screenShortcutsInCenter: Bool { didSet { save(screenShortcutsInCenter, "screenShortcutsInCenter") } }
+    /// Settings is recording a shortcut, so Isle's own let go of their keys until it's done.
+    @ObservationIgnored var isRecordingShortcut = false { didSet { onChange?() } }
     /// Keep what's copied, for Clipboard History.
     var clipboardHistory: Bool { didSet { save(clipboardHistory, "clipboardHistory") } }
     /// The root search lists matching files too.
@@ -162,7 +164,7 @@ final class Preferences {
     }
 
     /// Whether the centered launcher has a shortcut.
-    var showsCenterLauncher: Bool { LauncherShortcut(rawValue: centerLauncherShortcut)?.combo != nil }
+    var showsCenterLauncher: Bool { HotKeyCombo(setting: centerLauncherShortcut) != nil }
     /// Either launcher is on, so the clipboard history is worth keeping.
     var anyLauncher: Bool { showLauncher || showsCenterLauncher }
 
